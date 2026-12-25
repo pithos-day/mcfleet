@@ -8,6 +8,8 @@ import (
 	"os"
 	"slices"
 	"strings"
+
+	"github.com/pithos-day/mcfleet/internal/download"
 )
 
 const paperURL = "https://fill.papermc.io/v3/projects/paper"
@@ -49,7 +51,7 @@ func (v PaperVersion) PreRelease() bool { return strings.Contains(v.ID, "-") }
 // FetchPaperVersions は、Paper が配布している版を新しい順に返す。
 func FetchPaperVersions(ctx context.Context) ([]PaperVersion, error) {
 	var answer struct{ Versions []paperVersionJSON }
-	if err := getJSON(ctx, paperAPI("/versions"), &answer); err != nil {
+	if err := download.JSON(ctx, paperAPI("/versions"), &answer); err != nil {
 		return nil, err
 	}
 	versions := make([]PaperVersion, len(answer.Versions))
@@ -84,7 +86,7 @@ func resolvePaper(ctx context.Context, target Target) (Target, error) {
 }
 
 // paperRelease は、Paper の本体の取得元を調べる。
-func paperRelease(ctx context.Context, target Target) (Installed, download, error) {
+func paperRelease(ctx context.Context, target Target) (Installed, download.File, error) {
 	path := "/versions/" + target.Version
 	var version paperVersionJSON
 	var build struct {
@@ -95,20 +97,20 @@ func paperRelease(ctx context.Context, target Target) (Installed, download, erro
 			Checksums struct{ SHA256 string }
 		}
 	}
-	err := getJSON(ctx, paperAPI(path), &version)
+	err := download.JSON(ctx, paperAPI(path), &version)
 	if err == nil {
-		err = getJSON(ctx, paperAPI(fmt.Sprintf("%s/builds/%d", path, target.Build)), &build)
+		err = download.JSON(ctx, paperAPI(fmt.Sprintf("%s/builds/%d", path, target.Build)), &build)
 	}
-	if errors.Is(err, errNotFound) {
-		return Installed{}, download{}, fmt.Errorf("%s は配布されていません（version list --remote --loader paper で一覧を表示）", target)
+	if errors.Is(err, download.ErrNotFound) {
+		return Installed{}, download.File{}, fmt.Errorf("%s は配布されていません（version list --remote --loader paper で一覧を表示）", target)
 	}
 	if err != nil {
-		return Installed{}, download{}, err
+		return Installed{}, download.File{}, err
 	}
 	file, ok := build.Downloads["server:default"]
 	if !ok || file.Checksums.SHA256 == "" {
-		return Installed{}, download{}, fmt.Errorf("%s には、サーバー本体の配布がありません", target)
+		return Installed{}, download.File{}, fmt.Errorf("%s には、サーバー本体の配布がありません", target)
 	}
 	installed := Installed{Channel: build.Channel, JavaMajor: max(version.convert().JavaMajor, 8)}
-	return installed, download{file.URL, file.Size, file.Checksums.SHA256, sha256Name}, nil
+	return installed, download.File{URL: file.URL, Size: file.Size, Hash: file.Checksums.SHA256, Algorithm: download.SHA256}, nil
 }

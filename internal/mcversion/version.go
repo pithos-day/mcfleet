@@ -5,14 +5,7 @@ import (
 	"bytes"
 	"cmp"
 	"context"
-	"crypto/sha1"
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
-	"errors"
 	"fmt"
-	"io"
-	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -20,15 +13,11 @@ import (
 	"time"
 
 	"github.com/pithos-day/mcfleet/internal/config"
+	"github.com/pithos-day/mcfleet/internal/download"
 	"github.com/pithos-day/mcfleet/internal/sys"
 )
 
-const (
-	manifestURL = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
-	userAgent   = "minecraft-server-manager/1.0"
-)
-
-var errNotFound = errors.New("見つかりません（HTTP 404）")
+const manifestURL = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
 
 type Manifest struct {
 	Latest struct {
@@ -43,20 +32,6 @@ type ManifestEntry struct {
 	URL         string    `json:"url"`
 	ReleaseTime time.Time `json:"releaseTime"`
 }
-
-// download は、取得するファイルと、それを確かめるための値。
-type download struct {
-	url  string
-	size int64
-	hash string // 16進数
-	// algorithm は hash の種類。バニラは SHA-1、Paper は SHA-256 で配られている。
-	algorithm string
-}
-
-const (
-	sha1Name   = "SHA-1"
-	sha256Name = "SHA-256"
-)
 
 // 対応しているサーバーの種類。
 const (
@@ -126,47 +101,13 @@ func versionDir(id string) string      { return filepath.Join(sys.JarsDir(), id)
 func JarPath(id string) string         { return filepath.Join(versionDir(id), "server.jar") }
 func extractedMarker(id string) string { return filepath.Join(sys.BundlerDir(), ".extracted", id) }
 
-func get(ctx context.Context, url string) (*http.Response, error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return nil, err
-	}
-	request.Header.Set("User-Agent", userAgent)
-	response, err := http.DefaultClient.Do(request)
-	if err != nil {
-		return nil, fmt.Errorf("接続できません: %w", err)
-	}
-	if response.StatusCode != http.StatusOK {
-		response.Body.Close()
-		if response.StatusCode == http.StatusNotFound {
-			return nil, fmt.Errorf("%s: %w", url, errNotFound)
-		}
-		return nil, fmt.Errorf("%s を取得できません（HTTP %d）", url, response.StatusCode)
-	}
-	return response, nil
-}
-
-func getJSON(ctx context.Context, url string, value any) error {
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
-	response, err := get(ctx, url)
-	if err != nil {
-		return err
-	}
-	defer response.Body.Close()
-	if err := json.NewDecoder(response.Body).Decode(value); err != nil {
-		return fmt.Errorf("%s を読めません: %w", url, err)
-	}
-	return nil
-}
-
 func FetchManifest(ctx context.Context) (Manifest, error) {
 	url := os.Getenv("MCFLEET_MANIFEST_URL") // 自動テストでは、手元の HTTP サーバーに差し替える
 	if url == "" {
 		url = manifestURL
 	}
 	var manifest Manifest
-	err := getJSON(ctx, url, &manifest)
+	err := download.JSON(ctx, url, &manifest)
 	return manifest, err
 }
 
@@ -218,53 +159,15 @@ func List() ([]Installed, error) {
 	return versions, nil
 }
 
-// fetchFile は、大きさとハッシュ値を確かめ終わるまで、path には何も置かない。
-func fetchFile(ctx context.Context, source download, path string) (err error) {
-	response, err := get(ctx, source.url)
-	if err != nil {
-		return err
-	}
-	defer response.Body.Close()
-	temp := sys.TempSibling(path)
-	file, err := os.Create(temp)
-	if err != nil {
-		return err
-	}
-	defer func() {
-		file.Close()
-		if err != nil {
-			os.Remove(temp)
-		}
-	}()
-	hash := sha1.New()
-	if source.algorithm == sha256Name {
-		hash = sha256.New()
-	}
-	size, err := io.Copy(io.MultiWriter(file, hash), response.Body)
-	if err != nil {
-		return fmt.Errorf("%s のダウンロードが途中で切れました: %w", source.url, err)
-	}
-	if size != source.size {
-		return fmt.Errorf("%s の大きさが違います（期待 %d、実際 %d）", source.url, source.size, size)
-	}
-	if sum := hex.EncodeToString(hash.Sum(nil)); sum != source.hash {
-		return fmt.Errorf("%s の %s が違います（期待 %s、実際 %s）", source.url, source.algorithm, source.hash, sum)
-	}
-	if err := file.Sync(); err != nil {
-		return err
-	}
-	return os.Rename(temp, path)
-}
-
 // vanillaRelease は、バニラの本体の取得元を調べる。
-func vanillaRelease(ctx context.Context, target Target) (Installed, download, error) {
+func vanillaRelease(ctx context.Context, target Target) (Installed, download.File, error) {
 	manifest, err := FetchManifest(ctx)
 	if err != nil {
-		return Installed{}, download{}, err
+		return Installed{}, download.File{}, err
 	}
 	index := slices.IndexFunc(manifest.Versions, func(entry ManifestEntry) bool { return entry.ID == target.Version })
 	if index < 0 {
-		return Installed{}, download{}, fmt.Errorf(`版 "%s" が見つかりません（version list --remote で一覧を表示）`, target.Version)
+		return Installed{}, download.File{}, fmt.Errorf(`版 "%s" が見つかりません（version list --remote で一覧を表示）`, target.Version)
 	}
 	var detail struct {
 		Downloads struct {
@@ -276,15 +179,15 @@ func vanillaRelease(ctx context.Context, target Target) (Installed, download, er
 		JavaVersion struct{ MajorVersion int }
 	}
 	entry := manifest.Versions[index]
-	if err := getJSON(ctx, entry.URL, &detail); err != nil {
-		return Installed{}, download{}, err
+	if err := download.JSON(ctx, entry.URL, &detail); err != nil {
+		return Installed{}, download.File{}, err
 	}
 	server := detail.Downloads.Server
 	if server == nil {
-		return Installed{}, download{}, fmt.Errorf(`版 "%s" には、サーバー本体の配布がありません`, target.Version)
+		return Installed{}, download.File{}, fmt.Errorf(`版 "%s" には、サーバー本体の配布がありません`, target.Version)
 	}
 	installed := Installed{Channel: entry.Type, JavaMajor: max(detail.JavaVersion.MajorVersion, 8)} // 古い版には javaVersion がない
-	return installed, download{server.URL, server.Size, server.SHA1, sha1Name}, nil
+	return installed, download.File{URL: server.URL, Size: server.Size, Hash: server.SHA1, Algorithm: download.SHA1}, nil
 }
 
 func install(ctx context.Context, target Target, progress Progress) (Installed, error) {
@@ -298,12 +201,12 @@ func install(ctx context.Context, target Target, progress Progress) (Installed, 
 	}
 	id := target.ID()
 	installed.ID, installed.Loader, installed.Version, installed.Build = id, target.Loader, target.Version, target.Build
-	installed.Hash, installed.Size, installed.InstalledAt = source.hash, source.size, time.Now()
-	progress("%s のサーバー本体を取得しています（%s）", target, sys.FormatBytes(source.size))
+	installed.Hash, installed.Size, installed.InstalledAt = source.Hash, source.Size, time.Now()
+	progress("%s のサーバー本体を取得しています（%s）", target, sys.FormatBytes(source.Size))
 	if err := os.MkdirAll(versionDir(id), 0o755); err != nil {
 		return installed, err
 	}
-	if err := fetchFile(ctx, source, JarPath(id)); err != nil {
+	if err := download.Fetch(ctx, source, JarPath(id)); err != nil {
 		return installed, err
 	}
 	return installed, sys.WriteJSON(filepath.Join(versionDir(id), "version.json"), installed, 0o644)
