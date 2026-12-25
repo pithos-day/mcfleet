@@ -260,6 +260,14 @@ func (f *Fleet) JSON(value any, args ...string) {
 	}
 }
 
+// Misuse は、使い方の誤りとして終了コード 2 で終わることと、標準エラーに want が含まれることを確かめる。
+func (f *Fleet) Misuse(want string, args ...string) {
+	f.t.Helper()
+	if result := f.Run(args...); result.Code != 2 || !strings.Contains(result.Stderr, want) {
+		f.t.Errorf("mcfleet %s が %d で終わった。期待は 2 と %q:\n%s", strings.Join(args, " "), result.Code, want, result.Stderr)
+	}
+}
+
 // Fails は、失敗することと、標準エラーに want が含まれることを確かめる。
 func (f *Fleet) Fails(want string, args ...string) {
 	f.t.Helper()

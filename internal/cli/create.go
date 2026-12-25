@@ -3,7 +3,6 @@ package cli
 import (
 	"cmp"
 	"context"
-	"errors"
 	"flag"
 	"fmt"
 	"regexp"
@@ -60,6 +59,9 @@ func checkTags(tags []string) error {
 	return nil
 }
 
+// maxCount は、1度に作れる台数の上限。
+const maxCount = 1000
+
 // parseCount は --count の値を読む。省略されていれば 0 を返す。
 func parseCount(text string) (int, error) {
 	if text == "" {
@@ -69,22 +71,22 @@ func parseCount(text string) (int, error) {
 	if err != nil || strconv.Itoa(count) != text || count < 1 {
 		return 0, usagef("--count には 1 以上の整数を指定してください")
 	}
+	if count > maxCount {
+		return 0, usagef("--count は %d 以下で指定してください", maxCount)
+	}
 	return count, nil
 }
 
 // numbered は <接頭辞>-1 から始まる count 個の名前を返す。count が 0 なら、名前をそのまま使う。
-func numbered(name string, count int) ([]string, error) {
+func numbered(name string, count int) []string {
 	if count == 0 {
-		return []string{name}, nil
-	}
-	if count > 1000 {
-		return nil, errors.New("--count は 1000 以下で指定してください")
+		return []string{name}
 	}
 	names := make([]string, count)
 	for i := range names {
 		names[i] = fmt.Sprintf("%s-%d", name, i+1)
 	}
-	return names, nil
+	return names
 }
 
 // specs は、作るサーバーの一覧を組み立てる。版はまだ latest のことがある。
@@ -102,6 +104,9 @@ func (o createOptions) specs(name string) ([]server.Spec, error) {
 			return nil, usagef("--count と --seeds は同時に指定できません")
 		}
 		seeds = strings.Split(o.seeds, ",")
+		if len(seeds) > maxCount {
+			return nil, usagef("--seeds の値は %d 個以下で指定してください", maxCount)
+		}
 		for _, seed := range seeds {
 			if strings.TrimSpace(seed) == "" { // 「1,,3」のような書き間違い
 				return nil, usagef("--seeds に空の値があります")
@@ -109,10 +114,7 @@ func (o createOptions) specs(name string) ([]server.Spec, error) {
 		}
 		count = len(seeds)
 	}
-	names, err := numbered(name, count)
-	if err != nil {
-		return nil, err
-	}
+	names := numbered(name, count)
 	specs := make([]server.Spec, len(names))
 	for i, name := range names {
 		if err := server.CheckName(name); err != nil {

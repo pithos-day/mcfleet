@@ -105,7 +105,9 @@ func TestCreateMany(t *testing.T) {
 	e2e.Load(t, "sim-4") // 失敗しても残りを続ける
 	f.Fails("同時に指定できません", "create", "x", "--count", "2", "--seeds", "1")
 	f.Fails("空の値", "create", "x", "--seeds", "1,,3")
-	f.Fails("1 以上の整数", "create", "x", "--count", "0")
+	f.Misuse("--count には 1 以上の整数", "create", "x", "--count", "0")
+	f.Misuse("--count は 1000 以下", "create", "x", "--count", "1001")
+	f.Misuse("--seeds の値は 1000 個以下", "create", "x", "--seeds", strings.Repeat("1,", 1000)+"1")
 }
 
 func TestPortsInUse(t *testing.T) {
