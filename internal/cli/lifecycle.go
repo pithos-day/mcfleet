@@ -21,10 +21,11 @@ var lifecycleCommands = []command{
 }
 
 func describeStart(name string, result fleet.StartResult) string {
+	address := server.Address(result.Port)
 	if result.Already {
-		return fmt.Sprintf("%s: 既に動いています（127.0.0.1:%d）", name, result.Port)
+		return fmt.Sprintf("%s: 既に動いています（%s）", name, address)
 	}
-	return fmt.Sprintf("%s: 起動しました（127.0.0.1:%d）", name, result.Port)
+	return fmt.Sprintf("%s: 起動しました（%s）", name, address)
 }
 
 func start(ctx context.Context, name string, cfg config.Config, force bool) (fleet.StartResult, error) {
