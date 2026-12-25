@@ -12,6 +12,8 @@ import (
 	"slices"
 	"strings"
 	"syscall"
+
+	"github.com/pithos-day/mcfleet/internal/supervisor"
 )
 
 const (
@@ -43,7 +45,7 @@ func (e usageError) Error() string { return e.message }
 func usagef(format string, args ...any) error { return usageError{fmt.Sprintf(format, args...)} }
 
 func commands() []command {
-	return slices.Concat(createCommands, presetCommands, versionCommands)
+	return slices.Concat(createCommands, lifecycleCommands, presetCommands, versionCommands)
 }
 
 func helpText() string {
@@ -108,6 +110,9 @@ func translateFlagError(err error) string {
 
 // Main は CLI を実行し、終了コードを返す。
 func Main(argv []string) int {
+	if len(argv) > 0 && argv[0] == supervisor.Arg {
+		return supervisor.Main(argv[1:])
+	}
 	if len(argv) == 0 {
 		fmt.Fprint(os.Stderr, helpText())
 		return exitUsage

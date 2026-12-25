@@ -14,8 +14,10 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 
+	"github.com/pithos-day/mcfleet/internal/server"
 	"github.com/pithos-day/mcfleet/internal/sys"
 )
 
@@ -72,6 +74,8 @@ func NewFleet(t *testing.T, portMin int) *Fleet {
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(root, "config"))
 	t.Setenv("XDG_DATA_HOME", filepath.Join(root, "data"))
 	t.Setenv("XDG_RUNTIME_DIR", filepath.Join(root, "run"))
+	// Cleanup は登録と逆の順に動く。環境変数が元に戻り、フォルダが消える前に止める必要があるので、ここで登録する
+	t.Cleanup(func() { killAll(t, root) })
 
 	// race detector は終了時に1秒待つ。何度も CLI を起動するので、待たせない
 	t.Setenv("GORACE", "atexit_sleep_ms=0")
@@ -93,6 +97,29 @@ func NewFleet(t *testing.T, portMin int) *Fleet {
 	t.Cleanup(site.Close)
 	t.Setenv("MCFLEET_MANIFEST_URL", site.URL+"/manifest.json")
 	return f
+}
+
+// killAll は、失敗したテストが残したプロセスを終わらせる。監視プロセスで見つかったデータ競合も報告する。
+func killAll(t *testing.T, root string) {
+	if !strings.HasPrefix(sys.DataDir(), root+"/") {
+		t.Fatalf("保存先がテスト用ではない: %s", sys.DataDir()) // 利用者のサーバーを止めないための確認
+	}
+	servers, err := server.LoadAll()
+	if err != nil {
+		t.Error(err)
+	}
+	for _, srv := range servers {
+		if run, err := srv.LatestRun(); err == nil && run != nil {
+			run.Supervisor.Signal(syscall.SIGKILL)
+			if run.Process != nil {
+				run.Process.Signal(syscall.SIGKILL)
+			}
+		}
+		log, _ := os.ReadFile(srv.SupervisorLog())
+		if strings.Contains(string(log), "DATA RACE") || strings.Contains(string(log), "panic:") || t.Failed() {
+			t.Errorf("%s の supervisor.log:\n%s", srv.Name, log)
+		}
+	}
 }
 
 func (f *Fleet) serve(w http.ResponseWriter, r *http.Request) {

@@ -52,7 +52,7 @@ func (s Server) WorldDir() string       { return filepath.Join(s.DataDir(), worl
 func (s Server) RunsDir() string        { return filepath.Join(s.Dir(), "runs") }
 func (s Server) SupervisorLog() string  { return filepath.Join(s.Dir(), "supervisor.log") }
 func (s Server) lockName() string       { return "server-" + s.ID }
-func (s Server) SupervisorLock() string { return "supervisor-" + s.ID }
+func (s Server) supervisorLock() string { return "supervisor-" + s.ID }
 
 var serverName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`)
 
@@ -125,6 +125,16 @@ func (s Server) Update(ctx context.Context, change func(*Record)) (Server, error
 // Lock は、同じサーバーへの操作（起動、停止、復元など）が重ならないようにする。
 func (s Server) Lock(ctx context.Context, onWait func()) (*sys.Lock, error) {
 	return sys.WaitLock(ctx, s.lockName(), onWait)
+}
+
+// LockSupervisor は、監視プロセスが動いている間ずっと持つロック。1台に2つ付くのを防ぐ。
+func (s Server) LockSupervisor(ctx context.Context) (*sys.Lock, error) {
+	return sys.WaitLock(ctx, s.supervisorLock(), nil)
+}
+
+// SupervisorRunning は、監視プロセスが動いているかを返す。
+func (s Server) SupervisorRunning() (bool, error) {
+	return sys.IsLocked(s.supervisorLock())
 }
 
 // WithRegistry は、名前とポートの登録を変える処理を1つずつ行う。

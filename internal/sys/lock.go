@@ -16,7 +16,19 @@ type Lock struct{ file *os.File }
 func (l *Lock) Release() { l.file.Close() }
 
 // TryLock は、ほかで使われていれば nil を返す。
-func TryLock(name string) (*Lock, error) {
+func TryLock(name string) (*Lock, error) { return tryLock(name, syscall.LOCK_EX) }
+
+// IsLocked は、誰かがロックを持っているかを返す。
+// 共有ロックで確かめるので、同時に確かめているほかのプロセスを、持ち主と取り違えない。
+func IsLocked(name string) (bool, error) {
+	lock, err := tryLock(name, syscall.LOCK_SH)
+	if lock != nil {
+		lock.Release()
+	}
+	return lock == nil, err
+}
+
+func tryLock(name string, kind int) (*Lock, error) {
 	if err := os.MkdirAll(locksDir(), 0o700); err != nil {
 		return nil, err
 	}
@@ -24,7 +36,7 @@ func TryLock(name string) (*Lock, error) {
 	if err != nil {
 		return nil, err
 	}
-	err = syscall.Flock(int(file.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
+	err = syscall.Flock(int(file.Fd()), kind|syscall.LOCK_NB)
 	if err == nil {
 		return &Lock{file}, nil
 	}
