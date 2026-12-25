@@ -118,7 +118,11 @@ func setupBackupRestore(flags *flag.FlagSet) runFunc {
 		if err != nil {
 			return err
 		}
-		backup, err := fleet.FindBackup(srv.Name, strings.Join(args[1:], ""))
+		id := "" // 最新のもの
+		if len(args) == 2 {
+			id = args[1]
+		}
+		backup, err := fleet.FindBackup(srv.Name, id)
 		if err != nil {
 			return err
 		}
