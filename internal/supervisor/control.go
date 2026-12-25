@@ -165,18 +165,18 @@ var (
 func (s *supervisor) setUp() {
 	ctx, cancel := context.WithTimeout(context.Background(), execTimeout)
 	defer cancel()
-	record, err := server.Load(s.srv.Name)
-	if err != nil {
-		s.addWarning("%v", err)
+	latest, loadErr := server.Load(s.srv.Name)
+	if loadErr != nil {
+		s.addWarning("%v", loadErr)
 	}
-	s.recordSeed(ctx, record.Seed)
+	s.recordSeed(ctx, latest.Seed)
 	settings := s.run.Settings.Server
 	for _, rule := range slices.Sorted(maps.Keys(settings.GameRules)) {
 		if err := s.applyGameRule(ctx, rule, settings.GameRules[rule].String()); err != nil {
 			s.addWarning("ゲームルール %s を設定できませんでした: %v", rule, err)
 		}
 	}
-	if err == nil && !record.InitDone && !s.stopRequested() {
+	if loadErr == nil && !latest.InitDone && !s.stopRequested() {
 		s.runInitCommands(settings.Init.Commands)
 	}
 	s.checkRecorder()
@@ -215,7 +215,7 @@ func (s *supervisor) recordSeed(ctx context.Context, recorded string) {
 	}
 	s.update(func() { s.run.Seed = match[1] })
 	if recorded != match[1] {
-		s.updateRecord(ctx, func(record *server.Record) { record.Seed = match[1] })
+		s.updateRecord(ctx, func(saved *server.Record) { saved.Seed = match[1] })
 	}
 }
 
@@ -262,7 +262,7 @@ func (s *supervisor) runInitCommands(commands []string) {
 	ctx, cancel := context.WithTimeout(context.Background(), saveTimeout)
 	defer cancel()
 	// 途中で落ちても2度は実行しないよう、先に記録する
-	if !s.updateRecord(ctx, func(record *server.Record) { record.InitDone = true }) {
+	if !s.updateRecord(ctx, func(saved *server.Record) { saved.InitDone = true }) {
 		return
 	}
 	for _, command := range commands {

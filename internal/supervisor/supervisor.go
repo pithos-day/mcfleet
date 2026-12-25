@@ -148,7 +148,7 @@ func (s *supervisor) prepare() (server.Run, *exec.Cmd, error) {
 		if err := srv.RegisterPlayers(settings.Server.Players); err != nil {
 			return run, nil, err
 		}
-		if _, err := srv.Update(context.Background(), func(record *server.Record) { record.PlayersPending = false }); err != nil {
+		if _, err := srv.Update(context.Background(), func(saved *server.Record) { saved.PlayersPending = false }); err != nil {
 			return run, nil, err
 		}
 	}
