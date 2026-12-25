@@ -142,7 +142,9 @@ func TestRecorderNotStarted(t *testing.T) {
 	}
 }
 
-func TestReports(t *testing.T) {
+// setupPlayed は、停止した a と b の起動回と、続いている a の起動回を作る。a と b にはタグ x が付いている。
+func setupPlayed(t *testing.T) *testutil.Fleet {
+	t.Helper()
 	f := setup(t)
 	f.Must("create", "a", "--preset", "p", "--tag", "x")
 	f.Must("create", "b", "--preset", "p", "--tag", "x")
@@ -154,7 +156,11 @@ func TestReports(t *testing.T) {
 	second := record(t, "a")
 	second.play("Kai", 5, 36000)
 	second.play("Sora", 0, 72000)
+	return f
+}
 
+func TestRuns(t *testing.T) {
+	f := setupPlayed(t)
 	var runs []runEntry
 	f.JSON(&runs, "runs")
 	if len(runs) != 3 || runs[2].Server != "a" || runs[2].Players != 2 || runs[2].Recorder.State != "recording" || len(runs[2].Gaps) != 0 {
@@ -163,7 +169,10 @@ func TestReports(t *testing.T) {
 	if table := f.Must("runs", "a"); strings.Count(table, "\n") != 3 || !strings.Contains(table, "継続中") {
 		t.Errorf("起動回の表:\n%s", table)
 	}
+}
 
+func TestPlayers(t *testing.T) {
+	f := setupPlayed(t)
 	var players []struct {
 		Name              string
 		Joins, Runs       int
@@ -173,7 +182,10 @@ func TestReports(t *testing.T) {
 	if len(players) != 2 || players[0].Name != "Kai" || players[0].Joins != 3 || players[0].PlayTicks != 144000 || players[0].Deaths != 3 {
 		t.Errorf("プレイヤー = %+v", players)
 	}
+}
 
+func TestReport(t *testing.T) {
+	f := setupPlayed(t)
 	var rows []struct {
 		Label       string
 		Runs        int
@@ -197,7 +209,12 @@ func TestReports(t *testing.T) {
 	f.Fails("集計項目 nothing はありません", "report", "a", "--metric", "nothing")
 	f.Fails("--by", "report", "a", "--by", "x")
 	f.Fails("--since", "report", "a", "--since", "きのう")
+}
 
+func TestCompare(t *testing.T) {
+	f := setupPlayed(t)
+	var runs []runEntry
+	f.JSON(&runs, "runs", "b")
 	var comparison struct {
 		Groups []struct {
 			Label   string
@@ -208,11 +225,7 @@ func TestReports(t *testing.T) {
 		}
 		Differences []struct{ Key string }
 	}
-	other := runs[0] // 同時に起動したので、a と b のどちらが先かは決まっていない
-	if other.Server != "b" {
-		other = runs[1]
-	}
-	f.JSON(&comparison, "compare", "甲=a", "run:"+other.ID)
+	f.JSON(&comparison, "compare", "甲=a", "run:"+runs[0].ID)
 	a, b := comparison.Groups[0], comparison.Groups[1]
 	if a.Label != "甲" || a.Metrics["diamonds"].N != 2 || *a.Metrics["diamonds"].Mean != 4 || *a.Metrics["diamonds"].Max != 5 || b.Metrics["diamonds"].SD != nil {
 		t.Errorf("比較 = %+v", comparison)
@@ -223,7 +236,7 @@ func TestReports(t *testing.T) {
 	if table := f.Must("compare", "a", "b"); !strings.Contains(table, "群の間で違う条件") {
 		t.Errorf("比較の表:\n%s", table)
 	}
-	lines, err = csv.NewReader(strings.NewReader(f.Must("compare", "甲=a", "乙=b", "--csv", "--metric", "diamonds,health_avg"))).ReadAll()
+	lines, err := csv.NewReader(strings.NewReader(f.Must("compare", "甲=a", "乙=b", "--csv", "--metric", "diamonds,health_avg"))).ReadAll()
 	if err != nil || len(lines) != 5 || strings.Join(lines[2], ",") != "diamonds,乙,1,1,,1,1" || strings.Join(lines[3], ",") != "health_avg,甲,0,,,," {
 		t.Errorf("比較の CSV = %v, %v", lines, err)
 	}
