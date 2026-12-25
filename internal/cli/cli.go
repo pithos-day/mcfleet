@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"slices"
 	"strings"
 	"syscall"
 )
@@ -42,9 +43,7 @@ func (e usageError) Error() string { return e.message }
 func usagef(format string, args ...any) error { return usageError{fmt.Sprintf(format, args...)} }
 
 func commands() []command {
-	var all []command
-	all = append(all, presetCommands...)
-	return all
+	return slices.Concat(createCommands, presetCommands, versionCommands)
 }
 
 func helpText() string {
@@ -176,4 +175,14 @@ func one(args []string, label string) (string, error) {
 		return "", usagef("%sを1つ指定してください", label)
 	}
 	return args[0], nil
+}
+
+// listFlag は、繰り返し指定できるオプション。
+type listFlag []string
+
+func (l *listFlag) String() string { return strings.Join(*l, ",") }
+
+func (l *listFlag) Set(value string) error {
+	*l = append(*l, value)
+	return nil
 }

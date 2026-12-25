@@ -1,0 +1,195 @@
+package testutil
+
+import (
+	"bytes"
+	"crypto/sha1"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/pithos-day/mcfleet/internal/sys"
+)
+
+// テスト用の実行ファイルは、この環境変数によって CLI か代役の Java として振る舞う。
+const (
+	EnvCLI  = "MCFLEET_TEST_CLI"
+	envJava = "MCFLEET_TEST_JAVA"
+)
+
+// Dispatch は TestMain の先頭で呼ぶ。別の役を演じたときは戻らない。
+func Dispatch(cli func(args []string) int) {
+	switch {
+	case os.Getenv(envJava) != "":
+		FakeJava(os.Args[1:])
+		os.Exit(0)
+	case os.Getenv(EnvCLI) != "":
+		os.Exit(cli(os.Args[1:]))
+	}
+}
+
+const fakeJar = "fake net/minecraft/bundler/Main.class"
+
+// Fleet は、使い捨ての保存先、代役の Java、代役の配布サイトの組。
+type Fleet struct {
+	t       *testing.T
+	Root    string
+	portMin int
+	portMax int
+
+	mu  sync.Mutex
+	jar string
+}
+
+// ServeJar は、配布サイトが返す本体の中身を差し替える。空なら元に戻す。
+func (f *Fleet) ServeJar(body string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.jar = body; body == "" {
+		f.jar = fakeJar
+	}
+}
+
+// NewFleet は環境変数を書き換えるので、並列のテストからは呼べない。
+// ポートの範囲は、同時に動くほかのパッケージのテストと重ならないようにする。
+func NewFleet(t *testing.T, portMin int) *Fleet {
+	t.Helper()
+	// ソケットのパスには長さの上限があるので、長くなる t.TempDir は使わない
+	root, err := os.MkdirTemp("", "mcf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(root) })
+	f := &Fleet{t: t, Root: root, jar: fakeJar, portMin: portMin, portMax: portMin + 39}
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(root, "config"))
+	t.Setenv("XDG_DATA_HOME", filepath.Join(root, "data"))
+	t.Setenv("XDG_RUNTIME_DIR", filepath.Join(root, "run"))
+
+	// race detector は終了時に1秒待つ。何度も CLI を起動するので、待たせない
+	t.Setenv("GORACE", "atexit_sleep_ms=0")
+
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	home := filepath.Join(root, "jdks", "fake")
+	f.WriteFile(filepath.Join(home, "release"), "JAVA_VERSION=\"25.0.1\"\n")
+	java := filepath.Join(home, "bin", "java")
+	f.WriteFile(java, fmt.Sprintf("#!/bin/sh\nexport %s=1\nexec '%s' \"$@\"\n", envJava, self))
+	if err := os.Chmod(java, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	f.WriteConfig("")
+
+	site := httptest.NewServer(http.HandlerFunc(f.serve))
+	t.Cleanup(site.Close)
+	t.Setenv("MCFLEET_MANIFEST_URL", site.URL+"/manifest.json")
+	return f
+}
+
+func (f *Fleet) serve(w http.ResponseWriter, r *http.Request) {
+	base := "http://" + r.Host
+	switch {
+	case r.URL.Path == "/manifest.json":
+		var versions []map[string]string
+		for _, id := range []string{"26.4.1", "26.4"} {
+			versions = append(versions, map[string]string{
+				"id": id, "type": "release", "url": base + "/" + id + ".json", "releaseTime": "2026-12-17T14:36:40+00:00",
+			})
+		}
+		json.NewEncoder(w).Encode(map[string]any{"latest": map[string]string{"release": "26.4.1"}, "versions": versions})
+	case strings.HasSuffix(r.URL.Path, ".json"):
+		sum := sha1.Sum([]byte(fakeJar))
+		server := map[string]any{"url": base + "/server.jar", "sha1": hex.EncodeToString(sum[:]), "size": len(fakeJar)}
+		json.NewEncoder(w).Encode(map[string]any{
+			"downloads": map[string]any{"server": server}, "javaVersion": map[string]int{"majorVersion": 25},
+		})
+	default:
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		fmt.Fprint(w, f.jar)
+	}
+}
+
+func (f *Fleet) WriteFile(path, text string) {
+	f.t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		f.t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
+// WriteConfig は、テスト用の config.toml に extra を足して書く。
+func (f *Fleet) WriteConfig(extra string) {
+	f.t.Helper()
+	f.WriteFile(sys.ConfigFile(), fmt.Sprintf("eula = true\nports = { min = %d, max = %d }\njava = { search = [%q] }\n%s",
+		f.portMin, f.portMax, filepath.Join(f.Root, "jdks"), extra))
+}
+
+// Result は CLI を1回実行した結果。
+type Result struct {
+	Code           int
+	Stdout, Stderr string
+}
+
+// Run は CLI を別プロセスで実行する。複数の goroutine から呼べる。
+func (f *Fleet) Run(args ...string) Result {
+	self, err := os.Executable()
+	if err != nil {
+		return Result{Code: -1, Stderr: err.Error()}
+	}
+	cmd := exec.Command(self, args...)
+	cmd.Env = append(os.Environ(), EnvCLI+"=1")
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	err = cmd.Run()
+	if cmd.ProcessState == nil {
+		return Result{Code: -1, Stderr: err.Error()}
+	}
+	return Result{cmd.ProcessState.ExitCode(), stdout.String(), stderr.String()}
+}
+
+// Must は、成功を確かめて標準出力を返す。
+func (f *Fleet) Must(args ...string) string {
+	f.t.Helper()
+	result := f.Run(args...)
+	if result.Code != 0 {
+		f.t.Fatalf("mcfleet %s が %d で終わった:\n%s%s", strings.Join(args, " "), result.Code, result.Stdout, result.Stderr)
+	}
+	return result.Stdout
+}
+
+// JSON は、--json を付けて実行し、成功を確かめて結果を value に読む。
+func (f *Fleet) JSON(value any, args ...string) {
+	f.t.Helper()
+	at := slices.Index(args, "--")
+	if at < 0 {
+		at = len(args)
+	}
+	output := f.Must(slices.Insert(slices.Clone(args), at, "--json")...)
+	if err := json.Unmarshal([]byte(output), value); err != nil {
+		f.t.Fatalf("%v の出力を JSON として読めない: %v\n%s", args, err, output)
+	}
+}
+
+// Fails は、失敗することと、標準エラーに want が含まれることを確かめる。
+func (f *Fleet) Fails(want string, args ...string) {
+	f.t.Helper()
+	result := f.Run(args...)
+	if result.Code == 0 {
+		f.t.Errorf("mcfleet %s が成功した:\n%s", strings.Join(args, " "), result.Stdout)
+	}
+	if !strings.Contains(result.Stderr, want) {
+		f.t.Errorf("mcfleet %s のエラーに %q が含まれない:\n%s", strings.Join(args, " "), want, result.Stderr)
+	}
+}

@@ -241,12 +241,3 @@ func overrideValue(key, text string) any {
 	}
 	return text // 日付など、プリセットでは使わない型
 }
-
-// WithSeed は、上書きの層にシード値を足す。
-func WithSeed(overrides schema.Table, value string) (schema.Table, error) {
-	layer, err := checkLayer(KindServer, schema.Table{"world": schema.Table{"seed": value}}, "--seeds")
-	if err != nil {
-		return nil, err
-	}
-	return mergeLayers(overrides, layer), nil
-}

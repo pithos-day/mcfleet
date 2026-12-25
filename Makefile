@@ -8,10 +8,10 @@ build:
 check: lint test
 
 fmt:
-	gofmt -w main.go internal presets
+	gofmt -w *.go internal presets
 
 lint:
-	@files="$$(gofmt -l main.go internal presets)"; \
+	@files="$$(gofmt -l *.go internal presets)"; \
 		test -z "$$files" || { echo "gofmt が必要なファイルがある（make fmt）: $$files"; exit 1; }
 	go vet ./...
 	go run $(STATICCHECK) ./...

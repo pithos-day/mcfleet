@@ -26,6 +26,8 @@ func progress(format string, args ...any) {
 	fmt.Fprintf(os.Stderr, format+"\n", args...)
 }
 
+func warn(message string) { progress("警告: %s", message) }
+
 // displayWidth は端末での表示幅を返す。日本語などの全角文字は2桁と数える。
 func displayWidth(text string) int {
 	width := 0
