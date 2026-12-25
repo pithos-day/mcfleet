@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"syscall"
 
 	"github.com/pithos-day/mcfleet/internal/config"
 	"github.com/pithos-day/mcfleet/internal/mcversion"
@@ -71,12 +70,12 @@ func (d *doctor) checkResources() {
 	for !sys.Exists(dir) {
 		dir = filepath.Dir(dir)
 	}
-	var disk syscall.Statfs_t
-	if err := syscall.Statfs(dir, &disk); err != nil {
+	free, err := sys.DiskFree(dir)
+	if err != nil {
 		d.add(LevelError, "ディスク", "%v", err)
 		return
 	}
-	free, level := int64(disk.Bavail)*disk.Bsize, LevelOK
+	level := LevelOK
 	if free < 10<<30 {
 		level = LevelWarn
 	}

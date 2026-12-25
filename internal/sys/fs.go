@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 )
 
 // TempPrefix は作りかけのファイルやフォルダに付ける。doctor が残骸を見つける目印にもなる。
@@ -58,6 +59,15 @@ func ReadJSON(path string, value any) error {
 		return fmt.Errorf("%s を JSON として読めません: %w", path, err)
 	}
 	return nil
+}
+
+// DiskFree は、path のあるディスクに、一般の利用者が書き込める空き容量（バイト）を返す。
+func DiskFree(path string) (int64, error) {
+	var disk syscall.Statfs_t
+	if err := syscall.Statfs(path, &disk); err != nil {
+		return 0, err
+	}
+	return int64(disk.Bavail) * disk.Bsize, nil
 }
 
 func Exists(path string) bool {

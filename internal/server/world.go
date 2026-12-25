@@ -77,11 +77,10 @@ func CopyTree(ctx context.Context, source, target string, skip ...string) (int64
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 		return 0, err
 	}
-	var disk syscall.Statfs_t
-	if err := syscall.Statfs(filepath.Dir(target), &disk); err != nil {
+	free, err := sys.DiskFree(filepath.Dir(target))
+	if err != nil {
 		return 0, err
 	}
-	free := int64(disk.Bavail) * disk.Bsize
 	if size+diskReserve > free {
 		return 0, fmt.Errorf("空き容量が足りません（コピーする量 %s、空き %s、残しておく量 %s）",
 			sys.FormatBytes(size), sys.FormatBytes(free), sys.FormatBytes(diskReserve))
