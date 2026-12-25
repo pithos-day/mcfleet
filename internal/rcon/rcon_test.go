@@ -132,3 +132,19 @@ func TestCommandLength(t *testing.T) {
 		t.Errorf("上限を超えたコマンドのエラー = %v", err)
 	}
 }
+
+func TestFailed(t *testing.T) {
+	for reply, want := range map[string]bool{
+		"That position is not loaded": true,
+		"No entity was found":         true,
+		"Incorrect argument for commandgamerule keepInventory<--[HERE]":  true,
+		"Changed the block at 0, 200, 0":                                 false,
+		"Game rule pvp is currently set to true":                         false,
+		"0, 64, 0 has the following block data: \"No entity was found\"": false,
+		"": false,
+	} {
+		if got := Failed(reply); got != want {
+			t.Errorf("Failed(%q) = %v", reply, got)
+		}
+	}
+}

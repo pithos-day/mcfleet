@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"slices"
 	"strings"
 	"time"
 )
@@ -169,11 +170,16 @@ func (c *Client) exec(command string) (string, error) {
 	}
 }
 
-// failures は、失敗したときの返答に含まれる文。成功と失敗は、本文でしか見分けられない。
+// failures は、失敗したときの返答の始まり。成功と失敗は、本文でしか見分けられない。
+// 途中に含まれるかどうかで見ると、data get などが返す文字列（看板の文など）と取り違える。
 var failures = []string{
-	"<--[HERE]",
 	"No entity was found",
 	"No player was found",
+	"That player does not exist",
+	"That position is ", // 読み込まれていない、ワールドの外
+	"Could not set the block",
+	"No blocks were ",
+	"Unable to ",
 	"An unexpected error occurred while trying to execute that command",
 	"Error executing: ",
 	"Unknown or incomplete command",
@@ -181,11 +187,8 @@ var failures = []string{
 }
 
 // Failed は、返答がコマンドの失敗を示しているかを返す。
+// すべての失敗を見分けられるわけではない。「Nothing changed.」のように、既に望んだ状態だった場合は失敗とみなさない。
 func Failed(reply string) bool {
-	for _, text := range failures {
-		if strings.Contains(reply, text) {
-			return true
-		}
-	}
-	return false
+	return strings.HasSuffix(reply, "<--[HERE]") ||
+		slices.ContainsFunc(failures, func(text string) bool { return strings.HasPrefix(reply, text) })
 }
