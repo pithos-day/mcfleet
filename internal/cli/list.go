@@ -57,15 +57,15 @@ func toJSON(o fleet.Overview) overviewJSON {
 	return result
 }
 
-// targetLabel は、一覧に出す短い版の名前を返す。
-func targetLabel(target mcversion.Target) string {
+// releaseLabel は、一覧に出す短い版の名前を返す。
+func releaseLabel(target mcversion.Target) string {
 	if target.Loader == mcversion.Paper {
 		return fmt.Sprintf("%s paper-%d", target.Version, target.Build)
 	}
 	return target.Version
 }
 
-func versionLabel(settings server.Settings) string { return targetLabel(settings.Target()) }
+func versionLabel(settings server.Settings) string { return releaseLabel(settings.Target()) }
 
 func formatDuration(d time.Duration) string {
 	seconds := int64(d.Seconds())
@@ -115,7 +115,7 @@ type overviewText struct{ players, memory, cpu, uptime, version string }
 func formatOverview(e overviewJSON) overviewText {
 	text := overviewText{
 		players: "-", memory: "-", cpu: "-", uptime: "-",
-		version: targetLabel(mcversion.Target{Loader: e.Loader, Version: e.Version, Build: e.Build}),
+		version: releaseLabel(mcversion.Target{Loader: e.Loader, Version: e.Version, Build: e.Build}),
 	}
 	if e.Players != nil {
 		text.players = fmt.Sprintf("%d/%d", e.Players.Online, e.Players.Max)
