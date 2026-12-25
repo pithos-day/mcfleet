@@ -11,6 +11,7 @@ import (
 	"github.com/pithos-day/mcfleet/internal/server"
 	"github.com/pithos-day/mcfleet/internal/sys"
 	"github.com/pithos-day/mcfleet/internal/testutil"
+	"github.com/pithos-day/mcfleet/presets"
 )
 
 func writePreset(f *testutil.Fleet, name, text string) {
@@ -127,6 +128,30 @@ func TestPluginsAndFiles(t *testing.T) {
 	f.Fails("プラグインではありません", "create", "x", "--preset", "p", "--set", `plugins=["`+bad+`"]`)
 	f.Fails("[properties] で指定", "create", "x", "--set", "files.server.properties=/x")
 	f.Fails("相対パス", "create", "x", "--set", "files.../x=/x")
+}
+
+func TestBuiltinFiles(t *testing.T) {
+	f := testutil.NewFleet(t)
+	f.Must("create", "a", "--preset", "paper-vanilla", "--set", "log4mc=false")
+	data := e2e.Load(t, "a").DataDir()
+	for _, name := range []string{"paper-global.yml", "paper-world-defaults.yml"} {
+		want, builtin, err := presets.File("builtin:paper-vanilla/" + name)
+		if !builtin || err != nil {
+			t.Fatal(builtin, err)
+		}
+		path := filepath.Join(data, "config", name)
+		if e2e.ReadFile(t, path) != string(want) {
+			t.Errorf("%s の中身が違う", name)
+		}
+		f.WriteFile(path, "changed: true")
+		f.Must("preset", "apply", "a", "--yes")
+		if e2e.ReadFile(t, path) != string(want) {
+			t.Errorf("%s が apply で元に戻らない", name)
+		}
+	}
+	if text := e2e.ReadFile(t, filepath.Join(data, "server.properties")); !strings.Contains(text, "pause-when-empty-seconds=60") {
+		t.Errorf("server.properties = %q", text)
+	}
 }
 
 func TestLoaderCannotChange(t *testing.T) {

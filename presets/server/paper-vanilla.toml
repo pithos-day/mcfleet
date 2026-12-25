@@ -1,0 +1,9 @@
+description = "paper の挙動を、設定できる範囲でバニラに近づけたサーバー（26.4 以降）"
+extends = "paper"
+
+[properties]
+pause-when-empty-seconds = 60
+
+[files]
+"config/paper-global.yml" = "builtin:paper-vanilla/paper-global.yml"
+"config/paper-world-defaults.yml" = "builtin:paper-vanilla/paper-world-defaults.yml"

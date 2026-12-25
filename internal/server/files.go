@@ -2,6 +2,7 @@ package server
 
 import (
 	"archive/zip"
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 	"github.com/pithos-day/mcfleet/internal/log4mc"
 	"github.com/pithos-day/mcfleet/internal/preset"
 	"github.com/pithos-day/mcfleet/internal/sys"
+	"github.com/pithos-day/mcfleet/presets"
 )
 
 func pluginsDir(data string) string { return filepath.Join(data, "plugins") }
@@ -26,6 +28,12 @@ func CheckFiles(settings preset.Server) error {
 		}
 	}
 	for target, path := range settings.Files {
+		if _, builtin, err := presets.File(path); builtin {
+			if err != nil {
+				return fmt.Errorf("files.%s: %w", target, err)
+			}
+			continue
+		}
 		if _, err := os.Stat(sys.ExpandHome(path)); err != nil {
 			return fmt.Errorf("files.%s: %w", target, err)
 		}
@@ -58,7 +66,7 @@ func InstallFiles(ctx context.Context, data string, settings preset.Server) erro
 		return err
 	}
 	for target, path := range settings.Files {
-		if err := overlay(ctx, sys.ExpandHome(path), filepath.Join(data, target)); err != nil {
+		if err := installFile(ctx, path, filepath.Join(data, target)); err != nil {
 			return fmt.Errorf("files.%s: %w", target, err)
 		}
 	}
@@ -77,6 +85,17 @@ func InstallFiles(ctx context.Context, data string, settings preset.Server) erro
 		}
 	}
 	return nil
+}
+
+func installFile(ctx context.Context, source, target string) error {
+	data, builtin, err := presets.File(source)
+	if err != nil {
+		return err
+	}
+	if builtin {
+		return writeFile(bytes.NewReader(data), target, 0o644)
+	}
+	return overlay(ctx, sys.ExpandHome(source), target)
 }
 
 // pluginNames は、mcfleet が plugins フォルダに入れる jar の名前を返す。
@@ -141,16 +160,20 @@ func overlay(ctx context.Context, source, target string) error {
 	})
 }
 
-// replaceFile は、書き終わってから置き換える。動いているサーバーが開いている jar を壊さないため。
 func replaceFile(source, target string, mode fs.FileMode) error {
-	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-		return err
-	}
 	in, err := os.Open(source)
 	if err != nil {
 		return err
 	}
 	defer in.Close()
+	return writeFile(in, target, mode)
+}
+
+// writeFile は、書き終わってから置き換える。動いているサーバーが開いている jar を壊さないため。
+func writeFile(in io.Reader, target string, mode fs.FileMode) error {
+	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+		return err
+	}
 	temp := sys.TempSibling(target)
 	defer os.Remove(temp) // 置き換えに成功した後は、もう存在しない
 	out, err := os.OpenFile(temp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, mode|0o600)

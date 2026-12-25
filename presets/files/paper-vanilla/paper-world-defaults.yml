@@ -1,0 +1,55 @@
+# mcfleet の組み込みプリセット paper-vanilla。Paper の既定値のうち、バニラと挙動が違うものだけを書く。
+# 書いていない項目は、起動のときに Paper が既定値で補う。
+# クラッシュや荒らしへの対策（duplicate-uuid、filtered-entity-tag-nbt-paths など）は、既定値のままにしてある。
+_version: 33
+
+chunks:
+  delay-chunk-unloads-by: 0s
+  max-auto-save-chunks-per-tick: 200
+  min-chunk-unload-count: 2147483647
+collisions:
+  allow-player-cramming-damage: true
+  max-entity-collisions: 2147483647
+entities:
+  # 0 で無効になり、プレイヤーから離れたエンティティも毎 tick 動く
+  activation-range:
+    animals: 0
+    flying-monsters: 0
+    misc: 0
+    monsters: 0
+    raiders: 0
+    villagers: 0
+    water: 0
+  behavior:
+    cooldown-failed-beehive-releases: false
+    only-merge-items-horizontally: true
+    phantoms-do-not-spawn-on-creative-players: false
+    phantoms-only-attack-insomniacs: false
+    stuck-entity-poi-retry-delay: disabled
+  spawning:
+    count-all-mobs-for-spawning: true
+    max-arrow-despawn-invulnerability: disabled
+    per-player-mob-spawns: false
+  # バニラではエンティティの種類ごとに違うが、Paper では分類ごとにしか決められない。
+  # バニラより早く見えなくなるものを減らすため、各分類の大きいほうの値に合わせる
+  tracking-range:
+    animal: 160
+    display: 160
+    misc: 160
+    monster: 160
+    other: 160
+    player: 512
+environment:
+  locate-structures-outside-world-border: true
+fixes:
+  max-tnt-per-tick: 0
+hopper:
+  can-load-chunks: true
+  cooldown-when-full: false
+misc:
+  allow-remote-ender-dragon-respawning: true
+scoreboards:
+  use-vanilla-world-scoreboard-name-coloring: true
+unsupported-settings:
+  disable-world-ticking-when-empty: true
+  fix-invulnerable-end-crystal-exploit: false

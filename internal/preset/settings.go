@@ -18,6 +18,7 @@ import (
 	"github.com/pithos-day/mcfleet/internal/mcversion"
 	"github.com/pithos-day/mcfleet/internal/schema"
 	"github.com/pithos-day/mcfleet/internal/sys"
+	"github.com/pithos-day/mcfleet/presets"
 )
 
 // Kind はプリセットの種類。フォルダ名も兼ねる。
@@ -105,6 +106,7 @@ type Server struct {
 	Properties     map[string]Scalar `json:"properties" toml:"properties"`
 	GameRules      map[string]Scalar `json:"gamerules" toml:"gamerules"`
 	// Files は、サーバーの作業フォルダに入れるファイル。「入れる場所 → 元のファイルかフォルダ」の対応。
+	// 元が "builtin:" で始まれば、組み込みのファイルを表す。
 	Files   map[string]string `json:"files,omitempty" toml:"files,omitempty"`
 	Players Players           `json:"players" toml:"players,omitempty"`
 	Init    Init              `json:"init" toml:"init"`
@@ -203,7 +205,7 @@ var serverShape = schema.Shape{
 	"build":       build,
 	"plugins":     schema.List(pluginPath),
 	"log4mc":      log4mcVersion,
-	"files":       schema.Map(checkFileTarget, sourcePath),
+	"files":       schema.Map(checkFileTarget, fileSource),
 	"memory":      schema.Sub(schema.Shape{"min": size, "max": size}),
 	"java_args": schema.List(func(value any) (any, error) {
 		text, ok := value.(string)
@@ -306,6 +308,15 @@ func sourcePath(value any) (any, error) {
 		return nil, errors.New("絶対パスか ~/ で始まるパスで指定してください")
 	}
 	return text, nil
+}
+
+// fileSource は、files で入れる元の場所。組み込みのファイルも指定できる。
+func fileSource(value any) (any, error) {
+	text, _ := value.(string)
+	if _, builtin, err := presets.File(text); builtin {
+		return text, err
+	}
+	return sourcePath(value)
 }
 
 func scalar(value any) (any, error) {

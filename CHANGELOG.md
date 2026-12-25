@@ -6,6 +6,7 @@
 
 ### Added
 
+- 組み込みのプリセット `paper-vanilla` を追加。Paper がバニラから変えている挙動を、設定できる範囲で元に戻す（Paper 26.4 以降）。詳しくは [docs/presets.md](docs/presets.md#paper-vanilla)
 - `mcfleet --version` で、mcfleet の版を表示する。
 - サーバーのポートを指定できる。`create` と `clone` では `--port`、作成済みのサーバーでは `mcfleet port <名前> <番号>` を使う。
 

@@ -70,6 +70,25 @@ func TestBuiltinPresets(t *testing.T) {
 	equal(t, "log", log, defaultLog())
 }
 
+func TestBuiltinFiles(t *testing.T) {
+	preset := setup(t)
+	settings, _ := mustLoad(t, "paper-vanilla")
+	equal(t, "loader", settings.Loader, "paper")
+	equal(t, "ファイルの数", len(settings.Files), 2)
+	const global = "config/paper-global.yml"
+	preset(KindServer, "x", "extends = \"paper-vanilla\"\n[files]\n\""+global+"\" = \"/x.yml\"")
+	replaced, _ := mustLoad(t, "x")
+	equal(t, "自分のファイルに差し替える", replaced.Files[global], "/x.yml")
+	for _, path := range []string{"builtin:nothing.yml", "builtin:../server/paper.toml", "builtin:"} {
+		preset(KindServer, "x", "[files]\n\"a.yml\" = \""+path+"\"")
+		_, _, err := LoadServer("x", nil)
+		wantError(t, err, "files.a.yml: ", "組み込みのファイルはありません")
+	}
+	preset(KindServer, "x", "[world]\nfrom = \"builtin:paper-vanilla/paper-global.yml\"")
+	_, _, err := LoadServer("x", nil)
+	wantError(t, err, "world.from: ", "絶対パス")
+}
+
 func TestPrecedence(t *testing.T) {
 	preset := setup(t)
 	preset(KindServer, "base", `description = "継承元"

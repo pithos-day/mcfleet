@@ -6,7 +6,7 @@
 
 | 種類 | 場所 | 組み込み |
 |---|---|---|
-| サーバー用 | `~/.config/mcfleet/presets/server/<名前>.toml` | `default`（バニラ）、`paper` |
+| サーバー用 | `~/.config/mcfleet/presets/server/<名前>.toml` | `default`（バニラ）、`paper`、[`paper-vanilla`](#paper-vanilla) |
 | ログ用 | `~/.config/mcfleet/presets/log/<名前>.toml` | `standard` |
 
 - 組み込みと同じ名前のファイルを置くと、そちらを優先する。
@@ -78,7 +78,7 @@ commands = ["time set noon"]
 | `world.from` | なし | 複製して使う、既存のワールドのフォルダ |
 | `properties` | 空 | `server.properties` の項目 |
 | `gamerules` | 空 | ゲームルール。起動するたびに設定する |
-| `files` | 空 | 「サーバー内の相対パス = 元のファイルかフォルダ」。作成時と `preset apply` で写す |
+| `files` | 空 | 「サーバー内の相対パス = 元のファイルかフォルダ」。作成時と `preset apply` で写す。`builtin:` で始まるパスは、[組み込みのファイル](#paper-vanilla)を指す |
 | `players.whitelist` / `ops` | 空 | 最初から登録しておくプレイヤー。`level` の既定は 4 |
 | `init.commands` | `[]` | 最初の起動で1回だけ実行するコマンド |
 
@@ -94,6 +94,27 @@ commands = ["time set noon"]
 - 新しい版は、mcfleet を更新すると使えるようになる。既にあるサーバーには、`preset apply` で入れる。
 - 継承元の指定を打ち消すときは、`log4mc = false` と書く。
 - 自分でビルドした jar を使うときは、`log4mc = false` にして `plugins` で場所を指定する。
+
+### paper-vanilla
+
+`paper` を継承し、Paper がバニラから変えている挙動を、設定できる範囲で元に戻すプリセット。Paper 26.4 以降で使う（26.3 以前は、設定ファイルの構成が違う）。
+
+```sh
+mcfleet create tech --preset paper-vanilla
+```
+
+- **戻すもの:** TNT・レール・砂の複製、岩盤の破壊、モブの湧き方、離れたモブの動作、エンティティが見える範囲、1 tick に処理する TNT の数、ホッパー、押し合い、ファントムなど。同じ IP アドレスからの連続した接続の制限も外し、無人になって60秒たつとバニラと同じく一時停止する。
+- **戻さないもの:** クラッシュや荒らしへの対策（パケット数の制限、本や NBT の検査、重複した UUID の処理など）。
+- **戻せないもの:** 設定がなく、Paper のままになる挙動。例: 爆発の火が周りにつかない（[#11999](https://github.com/PaperMC/Paper/issues/11999)）、乱数の調整ができない、一部のトリップワイヤーの複製装置が動かない。完全なバニラが必要なら `default` を使う。
+
+設定は、組み込みのファイルを `files` で `config/` に写している。`preset apply` すると、サーバー側で `config/` の2つのファイルに加えた変更は消える。自分の設定に差し替えるには、継承して同じ場所を指定する。
+
+```toml
+extends = "paper-vanilla"
+
+[files]
+"config/paper-global.yml" = "~/conf/paper-global.yml"
+```
 
 ## ログ用プリセット
 
