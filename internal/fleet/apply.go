@@ -6,6 +6,7 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/pithos-day/mcfleet/internal/log4mc"
 	"github.com/pithos-day/mcfleet/internal/mcversion"
 	"github.com/pithos-day/mcfleet/internal/server"
 )
@@ -40,7 +41,7 @@ func settle(srv server.Server, current, desired server.Settings) server.Settings
 	desired.Server.Version = current.Server.Version
 	desired.Server.Loader = current.Server.Loader
 	if current.Server.Loader != mcversion.Paper {
-		desired.Server.Plugins = nil
+		desired.Server.Plugins, desired.Server.Log4mc = nil, ""
 	}
 	desired.Server.World = current.Server.World
 	if srv.InitDone {
@@ -129,11 +130,16 @@ func Apply(ctx context.Context, srv server.Server, presetName string, desired se
 			removed = append(removed, key) // 消した行には、サーバーが起動時に既定値を書く
 		}
 	}
+	if version := applied.Server.Log4mc; version != "" {
+		if err := log4mc.Ensure(ctx, version, progress); err != nil {
+			return err
+		}
+	}
 	// 元のファイルがなければここで失敗し、設定は変わらない。中身だけが新しくなったプラグインも、ここで入れ直す
 	if err := server.InstallFiles(ctx, srv.DataDir(), applied.Server); err != nil {
 		return err
 	}
-	if err := server.RemoveStalePlugins(srv.DataDir(), current.Server.Plugins, applied.Server.Plugins); err != nil {
+	if err := server.RemoveStalePlugins(srv.DataDir(), current.Server, applied.Server); err != nil {
 		return err
 	}
 	if err := srv.SaveSettings(applied); err != nil {

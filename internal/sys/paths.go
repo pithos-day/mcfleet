@@ -30,6 +30,7 @@ func ConfigDir() string  { return filepath.Join(xdgBase("XDG_CONFIG_HOME", ".con
 func DataDir() string    { return filepath.Join(xdgBase("XDG_DATA_HOME", ".local/share"), app) }
 func ConfigFile() string { return filepath.Join(ConfigDir(), "config.toml") }
 func JarsDir() string    { return filepath.Join(DataDir(), "jars") }
+func PluginsDir() string { return filepath.Join(DataDir(), "plugins") }
 func BundlerDir() string { return filepath.Join(DataDir(), "bundler") }
 func ServersDir() string { return filepath.Join(DataDir(), "servers") }
 func BackupsDir() string { return filepath.Join(DataDir(), "backups") }

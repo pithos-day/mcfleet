@@ -4,13 +4,13 @@ log4mc で取った記録を、見る、集計する、比べる方法。
 
 ## 記録を取る
 
-Paper のサーバーに、プラグイン `log4mc.jar` を入れる。
+組み込みのプリセット `paper` で作ったサーバーには、プラグイン log4mc が入り、起動するだけで記録が始まる。
 
-```toml
-# ~/.config/mcfleet/presets/server/lab.toml
-extends = "paper"
-plugins = ["~/jars/log4mc.jar"]
+```sh
+mcfleet create lab --preset paper
 ```
+
+自分のプリセットでは、`extends = "paper"` と書くか、[log4mc](presets.md#log4mc) の版を指定する。
 
 記録する内容は、[ログ用プリセット](presets.md#ログ用プリセット)で選ぶ。`mcfleet info <サーバー名>` の「記録」に、記録中かどうかと行数が出る。jar が入っているのに記録が始まらないときは、起動時に警告する。バニラのサーバーでは、コンソールの記録だけが残る。
 

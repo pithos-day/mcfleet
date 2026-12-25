@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pithos-day/mcfleet/internal/log4mc"
 	"github.com/pithos-day/mcfleet/internal/schema"
 )
 
@@ -254,6 +255,30 @@ func TestUserPresetOverridesBuiltin(t *testing.T) {
 	equal(t, "同じ名前は1つだけ", len(entries), len(builtin))
 	equal(t, "default は組み込みか", builtin[DefaultServer], false)
 	equal(t, "paper は組み込みか", builtin["paper"], true)
+}
+
+func TestLog4mcVersion(t *testing.T) {
+	preset := setup(t)
+	settings, _ := mustLoad(t, "paper")
+	if log4mc.CheckVersion(settings.Log4mc) != nil {
+		t.Errorf("組み込みの paper が、使えない版を指している: %q", settings.Log4mc)
+	}
+	off, _ := mustLoad(t, "paper", "log4mc=false")
+	equal(t, "打ち消した版", off.Log4mc, "")
+	for text, want := range map[string]string{
+		`log4mc = "latest"`:               "latest は指定できません",
+		`log4mc = "9.9.9"`:                "確かめた版ではありません",
+		`log4mc = true`:                   "false で指定",
+		`plugins = ["/x/log4mc-dev.jar"]`: "二重に",
+		`loader = "vanilla"`:              `loader が "paper" のとき`,
+		`log4mc = "../../0.1.0"`:          "確かめた版ではありません",
+	} {
+		preset(KindServer, "x", "extends = \"paper\"\n"+text)
+		_, _, err := LoadServer("x", nil)
+		wantError(t, err, want)
+	}
+	preset(KindServer, "x", "extends = \"paper\"\nlog4mc = false\nplugins = [\"/x/log4mc.jar\"]")
+	mustLoad(t, "x")
 }
 
 // 書き出した TOML を読み直すと、同じ設定になる（preset save の前提）。

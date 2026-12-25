@@ -26,10 +26,13 @@ import (
 const (
 	EnvCLI  = "MCFLEET_TEST_CLI"
 	envJava = "MCFLEET_TEST_JAVA"
+	// envLog4mc は、代役の log4mc を配る場所。
+	envLog4mc = "MCFLEET_TEST_LOG4MC_URL"
 )
 
 // Dispatch は TestMain の先頭で呼ぶ。別の役を演じたときは戻らない。
 func Dispatch(cli func(args []string) int) {
+	useFakeLog4mc()
 	switch {
 	case os.Getenv(envJava) != "":
 		FakeJava(os.Args[1:])
@@ -50,6 +53,8 @@ type Fleet struct {
 
 	mu  sync.Mutex
 	jar string
+	// log4mc は、配布サイトが返す log4mc の jar。
+	log4mc []byte
 }
 
 // ServeJar は、配布サイトが返す本体の中身を差し替える。空なら元に戻す。
@@ -58,6 +63,15 @@ func (f *Fleet) ServeJar(body string) {
 	defer f.mu.Unlock()
 	if f.jar = body; body == "" {
 		f.jar = fakeJar
+	}
+}
+
+// ServeLog4mc は、配布サイトが返す log4mc の jar を差し替える。nil なら元に戻す。
+func (f *Fleet) ServeLog4mc(body []byte) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.log4mc = body; body == nil {
+		f.log4mc = FakeLog4mc()
 	}
 }
 
@@ -91,7 +105,7 @@ func NewFleet(t *testing.T) *Fleet {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(root) })
-	f := &Fleet{t: t, Root: root, jar: fakeJar, PortMin: reservePorts(t)}
+	f := &Fleet{t: t, Root: root, jar: fakeJar, log4mc: FakeLog4mc(), PortMin: reservePorts(t)}
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(root, "config"))
 	t.Setenv("XDG_DATA_HOME", filepath.Join(root, "data"))
 	t.Setenv("XDG_RUNTIME_DIR", filepath.Join(root, "run"))
@@ -118,6 +132,7 @@ func NewFleet(t *testing.T) *Fleet {
 	t.Cleanup(site.Close)
 	t.Setenv("MCFLEET_MANIFEST_URL", site.URL+"/manifest.json")
 	t.Setenv("MCFLEET_PAPER_URL", site.URL+"/paper")
+	t.Setenv(envLog4mc, site.URL+"/log4mc")
 	return f
 }
 
@@ -155,6 +170,10 @@ func (f *Fleet) serve(w http.ResponseWriter, r *http.Request) {
 			})
 		}
 		json.NewEncoder(w).Encode(map[string]any{"latest": map[string]string{"release": "26.4.1"}, "versions": versions})
+	case r.URL.Path == "/log4mc/v0.1.0/log4mc.jar":
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		w.Write(f.log4mc)
 	case strings.HasPrefix(r.URL.Path, "/paper/"):
 		servePaper(w, r, base)
 	case strings.HasSuffix(r.URL.Path, ".json"):

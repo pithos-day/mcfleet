@@ -1,7 +1,7 @@
-# 記録や集計には、プラグイン log4mc も要る。このプリセットを extends し、plugins に log4mc.jar の場所を書く。
-description = "Paper の最新ビルドを使うサーバー"
+description = "Paper の最新ビルドに、記録用の log4mc を入れたサーバー"
 log_preset = "standard"
 
 version = "latest"
 loader = "paper"
+log4mc = "0.1.0"      # false なら入れない
 memory = { min = "1G", max = "3G" }

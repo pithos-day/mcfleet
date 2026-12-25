@@ -1,4 +1,4 @@
-# 記録は、Paper のプラグイン log4mc が行う。サーバー用プリセットの plugins に log4mc.jar を指定すること。
+# 記録は、Paper のプラグイン log4mc が行う。サーバー用プリセットの log4mc で版を指定すること。
 description = "標準の記録"
 
 [events]              # 参加と退出は、いつも記録する

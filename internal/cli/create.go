@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/pithos-day/mcfleet/internal/config"
+	"github.com/pithos-day/mcfleet/internal/log4mc"
 	"github.com/pithos-day/mcfleet/internal/mcversion"
 	"github.com/pithos-day/mcfleet/internal/preset"
 	"github.com/pithos-day/mcfleet/internal/server"
@@ -196,6 +197,11 @@ func setupCreate(flags *flag.FlagSet) runFunc {
 			return err
 		}
 		noteChannel(installed)
+		if version := settings.Server.Log4mc; version != "" {
+			if err := log4mc.Ensure(ctx, version, progress); err != nil {
+				return err
+			}
+		}
 		names := make([]string, len(specs))
 		byName := map[string]server.Spec{}
 		for i, spec := range specs {

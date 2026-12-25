@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/pithos-day/mcfleet/internal/log4mc"
 	"github.com/pithos-day/mcfleet/internal/mcversion"
 	"github.com/pithos-day/mcfleet/internal/schema"
 	"github.com/pithos-day/mcfleet/internal/sys"
@@ -177,8 +178,8 @@ func resolveServer(layer schema.Table, path string) (Server, string, error) {
 	if settings.HeapMin() > settings.HeapMax() {
 		return settings, "", fmt.Errorf("%s: memory: min（%s）は max（%s）以下で指定してください", path, settings.Memory.Min, settings.Memory.Max)
 	}
-	if settings.Loader != mcversion.Paper && (settings.Build != 0 || len(settings.Plugins) > 0) {
-		return settings, "", fmt.Errorf(`%s: loader: build と plugins は、loader が "paper" のときだけ使えます`, path)
+	if settings.Loader != mcversion.Paper && (settings.Build != 0 || len(settings.Plugins) > 0 || settings.Log4mc != "") {
+		return settings, "", fmt.Errorf(`%s: loader: build、plugins、log4mc は、loader が "paper" のときだけ使えます`, path)
 	}
 	jars := map[string]string{}
 	for _, plugin := range settings.Plugins {
@@ -187,6 +188,9 @@ func resolveServer(layer schema.Table, path string) (Server, string, error) {
 			return settings, "", fmt.Errorf("%s: plugins: 同じファイル名の jar は入れられません（%s と %s）", path, other, plugin)
 		}
 		jars[name] = plugin
+		if settings.Log4mc != "" && log4mc.IsJar(name) {
+			return settings, "", fmt.Errorf("%s: plugins: %s: log4mc は二重に入れられません。自分で用意した jar を使うなら、log4mc = false も指定してください", path, plugin)
+		}
 	}
 	switch {
 	case settings.Restart.Policy == RestartNo:

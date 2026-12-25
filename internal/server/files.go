@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 
+	"github.com/pithos-day/mcfleet/internal/log4mc"
 	"github.com/pithos-day/mcfleet/internal/preset"
 	"github.com/pithos-day/mcfleet/internal/sys"
 )
@@ -51,6 +52,7 @@ func CheckPlugin(path string) error {
 }
 
 // InstallFiles は、プラグインとファイルを作業フォルダに入れる。既にあるものは置き換える。
+// log4mc は、先に log4mc.Ensure で取得しておくこと。
 func InstallFiles(ctx context.Context, data string, settings preset.Server) error {
 	if err := CheckFiles(settings); err != nil {
 		return err
@@ -60,7 +62,15 @@ func InstallFiles(ctx context.Context, data string, settings preset.Server) erro
 			return fmt.Errorf("files.%s: %w", target, err)
 		}
 	}
-	for _, path := range settings.Plugins {
+	sources := slices.Clone(settings.Plugins)
+	if settings.Log4mc != "" {
+		jar, err := log4mc.Find(settings.Log4mc)
+		if err != nil {
+			return fmt.Errorf("log4mc: %w", err)
+		}
+		sources = append(sources, jar)
+	}
+	for _, path := range sources {
 		source := sys.ExpandHome(path)
 		if err := overlay(ctx, source, filepath.Join(pluginsDir(data), filepath.Base(source))); err != nil {
 			return fmt.Errorf("plugins: %w", err)
@@ -69,16 +79,24 @@ func InstallFiles(ctx context.Context, data string, settings preset.Server) erro
 	return nil
 }
 
+// pluginNames は、mcfleet が plugins フォルダに入れる jar の名前を返す。
+func pluginNames(settings preset.Server) []string {
+	var names []string
+	for _, path := range settings.Plugins {
+		names = append(names, filepath.Base(path))
+	}
+	if settings.Log4mc != "" {
+		names = append(names, log4mc.FileName)
+	}
+	return names
+}
+
 // RemoveStalePlugins は、プリセットから外れたプラグインの jar を消す。設定やデータのフォルダは残す。
 // mcfleet が入れたものだけを消し、利用者が自分で置いた jar には触れない。
-func RemoveStalePlugins(data string, before, after []string) error {
-	kept := map[string]bool{}
-	for _, path := range after {
-		kept[filepath.Base(path)] = true
-	}
-	for _, path := range before {
-		name := filepath.Base(path)
-		if kept[name] {
+func RemoveStalePlugins(data string, before, after preset.Server) error {
+	kept := pluginNames(after)
+	for _, name := range pluginNames(before) {
+		if slices.Contains(kept, name) {
 			continue
 		}
 		if err := os.Remove(filepath.Join(pluginsDir(data), name)); err != nil && !errors.Is(err, fs.ErrNotExist) {

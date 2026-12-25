@@ -36,9 +36,15 @@ Paper のサーバーを起動するたびに、[ログ用プリセット](prese
 - `craft` には、かまどの取り出しと取引も入る。作成だけを数えるときは `via` で選ぶ。
 - `tracks.jsonl` は集計に使わない。
 
+## 新しい版に対応する
+
+1. 公開された jar の中身が、そのタグのソースからビルドしたものと同じかを確かめる（`META-INF/MANIFEST.MF` は、ビルドした JDK の版で変わる）。
+2. `internal/log4mc/log4mc.go` の `Releases` に、大きさと SHA-256 を足す。
+3. `presets/server/paper.toml` の `log4mc` を新しい版にする。
+
 ## 動作確認の方法
 
-プリセットで jar を指定すると、サーバーの作成時に `plugins/` へ入る。
+開発中の jar をプリセットの `plugins` で指定すると、サーバーの作成時に `plugins/` へ入る。
 
 ```toml
 # ~/.config/mcfleet/presets/server/recorder-dev.toml

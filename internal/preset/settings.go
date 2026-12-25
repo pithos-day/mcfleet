@@ -14,6 +14,7 @@ import (
 
 	"github.com/BurntSushi/toml"
 
+	"github.com/pithos-day/mcfleet/internal/log4mc"
 	"github.com/pithos-day/mcfleet/internal/mcversion"
 	"github.com/pithos-day/mcfleet/internal/schema"
 	"github.com/pithos-day/mcfleet/internal/sys"
@@ -93,7 +94,9 @@ type Server struct {
 	// Build は Paper のビルド番号。0 は最新を表し、作成時に実際の番号へ固定する。
 	Build int `json:"build,omitempty" toml:"build,omitzero"`
 	// Plugins は、plugins/ に入れる jar の場所。
-	Plugins        []string          `json:"plugins,omitempty" toml:"plugins,omitempty"`
+	Plugins []string `json:"plugins,omitempty" toml:"plugins,omitempty"`
+	// Log4mc は、mcfleet が取得して入れる log4mc の版。空なら入れない。
+	Log4mc         string            `json:"log4mc,omitempty" toml:"log4mc,omitempty"`
 	JavaArgs       []string          `json:"java_args" toml:"java_args"`
 	StopTimeoutSec int               `json:"stop_timeout_sec" toml:"stop_timeout_sec"`
 	Memory         Memory            `json:"memory" toml:"memory"`
@@ -199,6 +202,7 @@ var serverShape = schema.Shape{
 	"loader":      schema.OneOf(mcversion.Vanilla, mcversion.Paper),
 	"build":       build,
 	"plugins":     schema.List(pluginPath),
+	"log4mc":      log4mcVersion,
 	"files":       schema.Map(checkFileTarget, sourcePath),
 	"memory":      schema.Sub(schema.Shape{"min": size, "max": size}),
 	"java_args": schema.List(func(value any) (any, error) {
@@ -252,6 +256,18 @@ func build(value any) (any, error) {
 		return number, nil
 	}
 	return nil, errors.New(`1 以上の整数か "latest" で指定してください`)
+}
+
+// log4mcVersion は、版の番号を確かめる。false と空文字は「入れない」を表し、継承元の指定を打ち消すときに使う。
+func log4mcVersion(value any) (any, error) {
+	if value == false || value == "" {
+		return "", nil
+	}
+	version, ok := value.(string)
+	if !ok {
+		return nil, errors.New(`"0.1.0" のような版か、false で指定してください`)
+	}
+	return version, log4mc.CheckVersion(version)
 }
 
 func pluginPath(value any) (any, error) {

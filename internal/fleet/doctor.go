@@ -175,6 +175,7 @@ func (d *doctor) checkLeftovers(servers []server.Server) {
 		filepath.Join(sys.ServersDir(), "*", "data", sys.TempPrefix+"*"),
 		filepath.Join(sys.ServersDir(), "*", "runs", sys.TempPrefix+"*"),
 		filepath.Join(sys.JarsDir(), "*", sys.TempPrefix+"*"),
+		filepath.Join(sys.PluginsDir(), "*", "*", sys.TempPrefix+"*"),
 		filepath.Join(sys.BackupsDir(), "*", sys.TempPrefix+"*"),
 	} {
 		paths, _ := filepath.Glob(pattern) // 誤りになるのは、パターンの形が悪いときだけ

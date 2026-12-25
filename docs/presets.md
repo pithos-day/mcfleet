@@ -35,7 +35,8 @@ log_preset = "standard"
 version = "26.4.1"
 loader = "paper"
 build = 90
-plugins = ["~/jars/log4mc.jar"]
+plugins = ["~/jars/example.jar"]
+log4mc = "0.1.0"
 java_args = ["-XX:+UseZGC"]
 stop_timeout_sec = 60
 memory = { min = "1G", max = "4G" }
@@ -67,6 +68,7 @@ commands = ["time set noon"]
 | `loader` | `"vanilla"` | `vanilla` か `paper`。作成後は変えられない |
 | `build` | `"latest"` | Paper のビルド番号。`latest` は、作成時の最新に固定する |
 | `plugins` | `[]` | `plugins/` に入れる jar。Paper だけで使える |
+| `log4mc` | なし | 記録用プラグイン [log4mc](#log4mc) の版。mcfleet が取得して入れる。Paper だけで使える |
 | `java_args` | `[]` | Java に渡す引数。`-Xms` と `-Xmx` は `memory` で指定する |
 | `stop_timeout_sec` | `60` | 停止を待つ秒数 |
 | `memory.min` / `max` | `"1G"` / `"3G"` | ヒープの大きさ。実際の使用量はこれより多い |
@@ -84,9 +86,18 @@ commands = ["time set noon"]
 - ポート、RCON、待ち受けるアドレス、`level-name` などは mcfleet が決めるので、`properties` には書けない。`log-ips` は、ログ用プリセットの `privacy.ip` に従う。
 - パスワード類は書けない。
 
+### log4mc
+
+`log4mc = "0.1.0"` のように版を指定すると、GitHub のリリースから jar を取得して入れる。組み込みの `paper` では、はじめから指定してある。
+
+- 使えるのは、mcfleet に SHA-256 を登録してある版だけ。配布元で中身が差し替えられていれば、使わずに失敗する。`latest` は指定できない。
+- 新しい版は、mcfleet を更新すると使えるようになる。既にあるサーバーには、`preset apply` で入れる。
+- 継承元の指定を打ち消すときは、`log4mc = false` と書く。
+- 自分でビルドした jar を使うときは、`log4mc = false` にして `plugins` で場所を指定する。
+
 ## ログ用プリセット
 
-記録は Paper のプラグイン log4mc が行う。サーバー用プリセットの `plugins` に `log4mc.jar` を入れていないと、伏せ字のほかは効かない。
+記録は Paper のプラグイン log4mc が行う。サーバー用プリセットで [log4mc](#log4mc) を入れていないと、伏せ字のほかは効かない。
 
 | 項目 | 既定値 | 内容 |
 |---|---|---|
