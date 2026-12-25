@@ -46,8 +46,8 @@ func usagef(format string, args ...any) error { return usageError{fmt.Sprintf(fo
 
 func commands() []command {
 	return slices.Concat(
-		createCommands, lifecycleCommands, listCommands, logsCommands, manageCommands, doctorCommands,
-		presetCommands, versionCommands,
+		createCommands, lifecycleCommands, listCommands, logsCommands, manageCommands, backupCommands,
+		presetCommands, applyCommands, versionCommands, doctorCommands,
 	)
 }
 

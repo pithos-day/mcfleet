@@ -144,6 +144,9 @@ func (d *doctor) checkServers(ctx context.Context, servers []server.Server) {
 		case StateCrashed:
 			d.add(LevelWarn, srv.Name, "前回は異常終了しました（mcfleet info %s で確認）", srv.Name)
 		}
+		if srv.InitDone && !sys.Exists(srv.WorldDir()) {
+			d.add(LevelError, srv.Name, "ワールドがありません。復元の途中で落ちた可能性があります（mcfleet backup list %s で確認）", srv.Name)
+		}
 		if run := status.Run; run != nil && run.LostLines > 0 {
 			d.add(LevelWarn, srv.Name, "最後の起動回で、コンソールの %d 行を記録できていません", run.LostLines)
 		}

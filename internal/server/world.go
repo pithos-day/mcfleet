@@ -67,8 +67,8 @@ func DirSize(dir string) (int64, error) {
 // ディスクを使い切ると、動いているサーバーの保存も失敗する。
 const diskReserve = 1 << 30
 
-// CopyTree はフォルダを複製し、コピーした量（バイト）を返す。
-// skip に挙げた名前は、最上位にあるものだけを除く。target はまだ存在しないこと。
+// CopyTree はフォルダを複製し、コピーした量（バイト）を返す。target はまだ存在しないこと。
+// skip には、除くものを source からの相対パスで挙げる。
 func CopyTree(ctx context.Context, source, target string, skip ...string) (int64, error) {
 	size, err := DirSize(source)
 	if err != nil {
@@ -87,6 +87,9 @@ func CopyTree(ctx context.Context, source, target string, skip ...string) (int64
 			sys.FormatBytes(size), sys.FormatBytes(free), sys.FormatBytes(diskReserve))
 	}
 	return size, filepath.WalkDir(source, func(path string, entry fs.DirEntry, err error) error {
+		if vanished(path, source, err) {
+			return nil
+		}
 		if err != nil {
 			return err
 		}
@@ -103,8 +106,22 @@ func CopyTree(ctx context.Context, source, target string, skip ...string) (int64
 			}
 			return nil
 		}
-		return copyEntry(path, filepath.Join(target, relative), entry)
+		err = copyEntry(path, filepath.Join(target, relative), entry)
+		if vanished(path, source, err) {
+			return nil
+		}
+		return err
 	})
+}
+
+// vanished は、コピーの途中で元のファイルが消えたかどうかを返す。
+// 動いているサーバーは、一時ファイルを作ってから正規の名前に置き換えることがある。
+func vanished(path, source string, err error) bool {
+	if path == source || !errors.Is(err, fs.ErrNotExist) {
+		return false
+	}
+	_, statErr := os.Lstat(path)
+	return errors.Is(statErr, fs.ErrNotExist)
 }
 
 func copyEntry(source, target string, entry fs.DirEntry) error {

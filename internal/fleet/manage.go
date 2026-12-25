@@ -40,6 +40,9 @@ func Rename(ctx context.Context, srv server.Server, name string, progress Progre
 			if sys.Exists(server.Dir(name)) {
 				return fmt.Errorf(`サーバー "%s" は既にあります`, name)
 			}
+			if err := moveBackups(srv.Name, name); err != nil {
+				return err
+			}
 			return os.Rename(srv.Dir(), server.Dir(name))
 		})
 	})
