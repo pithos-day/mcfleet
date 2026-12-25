@@ -45,7 +45,10 @@ func (e usageError) Error() string { return e.message }
 func usagef(format string, args ...any) error { return usageError{fmt.Sprintf(format, args...)} }
 
 func commands() []command {
-	return slices.Concat(createCommands, lifecycleCommands, presetCommands, versionCommands)
+	return slices.Concat(
+		createCommands, lifecycleCommands, listCommands, logsCommands, manageCommands,
+		presetCommands, versionCommands,
+	)
 }
 
 func helpText() string {

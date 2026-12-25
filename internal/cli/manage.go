@@ -1,0 +1,135 @@
+package cli
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/pithos-day/mcfleet/internal/fleet"
+	"github.com/pithos-day/mcfleet/internal/rcon"
+	"github.com/pithos-day/mcfleet/internal/server"
+)
+
+var manageCommands = []command{
+	{"exec", targetUsage + " [--json] -- <コマンド>", "コマンドを送り、サーバーごとの返答を表示する", setupExec},
+	{"rename", "<今の名前> <新しい名前>", "名前を変える。止まっているサーバーだけに使える", setupRename},
+	{"tag add", "<タグ> " + targetUsage, "タグを付ける", setupTag(true)},
+	{"tag remove", "<タグ> " + targetUsage, "タグを外す", setupTag(false)},
+	{"remove", targetUsage + " [--yes] [--json]", "サーバーと、その記録を削除する。バックアップは残す", setupRemove},
+}
+
+type execResult struct {
+	Reply string `json:"reply"`
+}
+
+func setupExec(flags *flag.FlagSet) runFunc {
+	selected := targetFlags(flags)
+	asJSON := flags.Bool("json", false, "")
+	return func(ctx context.Context, args []string) error {
+		separator := slices.Index(args, "--")
+		if separator < 0 || separator == len(args)-1 {
+			return usagef("コマンドは -- の後に書いてください（例: mcfleet exec survival -- time set day）")
+		}
+		command := strings.Join(args[separator+1:], " ")
+		names, err := selected.names(args[:separator])
+		if err != nil {
+			return err
+		}
+		outcomes := runBatch(names, parallel, func(name string) (execResult, error) {
+			srv, err := server.Load(name)
+			if err != nil {
+				return execResult{}, err
+			}
+			reply, err := fleet.Exec(ctx, srv, command)
+			if err == nil && rcon.Failed(reply) {
+				err = errors.New(reply)
+			}
+			return execResult{reply}, err
+		})
+		return report(outcomes, *asJSON, func(name string, result execResult) string {
+			if len(names) == 1 {
+				return result.Reply
+			}
+			return name + ": " + result.Reply
+		})
+	}
+}
+
+func setupRename(*flag.FlagSet) runFunc {
+	return func(ctx context.Context, args []string) error {
+		if len(args) != 2 {
+			return usagef("今の名前と新しい名前を指定してください")
+		}
+		srv, err := server.Load(args[0])
+		if err != nil {
+			return err
+		}
+		if err := fleet.Rename(ctx, srv, args[1], progress); err != nil {
+			return err
+		}
+		fmt.Printf("%s を %s に変えました\n", args[0], args[1])
+		return nil
+	}
+}
+
+func setupTag(add bool) func(*flag.FlagSet) runFunc {
+	return func(flags *flag.FlagSet) runFunc {
+		selected := targetFlags(flags)
+		return func(ctx context.Context, args []string) error {
+			if len(args) == 0 {
+				return usagef("タグを指定してください")
+			}
+			tag := args[0]
+			if err := checkTags(args[:1]); err != nil {
+				return err
+			}
+			names, err := selected.names(args[1:])
+			if err != nil {
+				return err
+			}
+			outcomes := runBatch(names, parallel, func(name string) (server.Server, error) {
+				srv, err := server.Load(name)
+				if err != nil {
+					return srv, err
+				}
+				return srv.Update(ctx, func(record *server.Record) {
+					record.Tags = slices.DeleteFunc(record.Tags, func(old string) bool { return old == tag })
+					if add {
+						record.Tags = append(record.Tags, tag)
+						slices.Sort(record.Tags)
+					}
+				})
+			})
+			return report(outcomes, false, func(name string, srv server.Server) string {
+				return fmt.Sprintf("%s: %s", name, strings.Join(srv.Tags, "、"))
+			})
+		}
+	}
+}
+
+func setupRemove(flags *flag.FlagSet) runFunc {
+	selected := targetFlags(flags)
+	yes := flags.Bool("yes", false, "")
+	asJSON := flags.Bool("json", false, "")
+	return func(ctx context.Context, args []string) error {
+		names, err := selected.names(args)
+		if err != nil {
+			return err
+		}
+		question := fmt.Sprintf("%s の、ワールド、設定、起動回の記録を削除しますか？ 元に戻せません", strings.Join(names, "、"))
+		if err := confirm(ctx, question, *yes); err != nil {
+			return err
+		}
+		outcomes := runBatch(names, parallel, func(name string) (struct{}, error) {
+			srv, err := server.Load(name)
+			if err != nil {
+				return struct{}{}, err
+			}
+			return struct{}{}, fleet.Remove(ctx, srv, progress)
+		})
+		return report(outcomes, *asJSON, func(name string, _ struct{}) string { return name + ": 削除しました" })
+	}
+}
