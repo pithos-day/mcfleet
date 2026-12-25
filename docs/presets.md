@@ -6,7 +6,7 @@
 
 | 種類 | 場所 | 組み込み |
 |---|---|---|
-| サーバー用 | `~/.config/mcfleet/presets/server/<名前>.toml` | `default` |
+| サーバー用 | `~/.config/mcfleet/presets/server/<名前>.toml` | `default`（バニラ）、`paper` |
 | ログ用 | `~/.config/mcfleet/presets/log/<名前>.toml` | `standard` |
 
 - 組み込みと同じ名前のファイルを置くと、そちらを優先する。

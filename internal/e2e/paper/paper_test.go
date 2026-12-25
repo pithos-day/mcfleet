@@ -28,7 +28,7 @@ func target(t *testing.T, name string) string {
 
 func TestPaperLifecycle(t *testing.T) {
 	f := testutil.NewFleet(t)
-	if result := f.Run("create", "p", "--set", "loader=paper"); result.Code != 0 || !strings.Contains(result.Stderr, "BETA") {
+	if result := f.Run("create", "p", "--preset", "paper"); result.Code != 0 || !strings.Contains(result.Stderr, "BETA") {
 		t.Fatalf("作成の結果が正しくない: %+v", result)
 	}
 	f.Must("create", "old", "--set", "loader=paper", "--set", "version=26.4.1", "--set", "build=89")

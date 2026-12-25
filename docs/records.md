@@ -8,7 +8,7 @@ Paper のサーバーに、プラグイン `log4mc.jar` を入れる。
 
 ```toml
 # ~/.config/mcfleet/presets/server/lab.toml
-loader = "paper"
+extends = "paper"
 plugins = ["~/jars/log4mc.jar"]
 ```
 

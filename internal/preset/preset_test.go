@@ -247,8 +247,13 @@ func TestUserPresetOverridesBuiltin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	equal(t, "一覧", len(entries), 1)
-	equal(t, "builtin", entries[0].Builtin, false)
+	builtin := map[string]bool{}
+	for _, entry := range entries {
+		builtin[entry.Name] = entry.Builtin
+	}
+	equal(t, "同じ名前は1つだけ", len(entries), len(builtin))
+	equal(t, "default は組み込みか", builtin[DefaultServer], false)
+	equal(t, "paper は組み込みか", builtin["paper"], true)
 }
 
 // 書き出した TOML を読み直すと、同じ設定になる（preset save の前提）。
