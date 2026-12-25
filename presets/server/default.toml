@@ -1,0 +1,6 @@
+description = "組み込みの既定値だけを使うサーバー"
+log_preset = "standard"
+
+version = "latest"
+loader = "vanilla"
+memory = { min = "1G", max = "3G" }

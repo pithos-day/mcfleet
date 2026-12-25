@@ -1,0 +1,7 @@
+# go build で出来る実行ファイル
+/mcfleet
+
+*.log
+.idea
+.vscode
+.DS_Store

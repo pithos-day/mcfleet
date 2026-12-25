@@ -1,0 +1,20 @@
+description = "標準の記録"
+
+[events]
+join_leave = true
+deaths = true
+advancements = true
+chat = false
+
+[privacy]
+ip = false
+
+[samples]
+interval_sec = 10
+fields = ["position", "health", "food", "xp"]
+
+[stats]
+enabled = true
+
+[retention]
+keep_runs = 0

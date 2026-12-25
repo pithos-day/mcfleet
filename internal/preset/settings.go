@@ -1,0 +1,371 @@
+// Package preset は、プリセットの検証、継承の解決、読み込みを行う。
+package preset
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math"
+	"regexp"
+	"strconv"
+	"strings"
+
+	"github.com/BurntSushi/toml"
+
+	"github.com/pithos-day/mcfleet/internal/schema"
+	"github.com/pithos-day/mcfleet/internal/sys"
+)
+
+// Kind はプリセットの種類。フォルダ名も兼ねる。
+type Kind string
+
+const (
+	KindServer Kind = "server"
+	KindLog    Kind = "log"
+)
+
+func (k Kind) Label() string {
+	if k == KindServer {
+		return "サーバー用"
+	}
+	return "ログ用"
+}
+
+// Scalar は server.properties やゲームルールの値。文字列、整数、小数、真偽値のどれか。
+type Scalar struct{ value any }
+
+func (s Scalar) String() string {
+	if number, ok := s.value.(float64); ok {
+		return strconv.FormatFloat(number, 'f', -1, 64)
+	}
+	return fmt.Sprint(s.value)
+}
+
+func (s Scalar) MarshalJSON() ([]byte, error) { return json.Marshal(s.value) }
+
+func (s *Scalar) UnmarshalJSON(data []byte) error {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.UseNumber()
+	if err := decoder.Decode(&s.value); err != nil {
+		return err
+	}
+	number, ok := s.value.(json.Number)
+	if !ok {
+		return nil
+	}
+	if integer, err := number.Int64(); err == nil {
+		s.value = integer
+		return nil
+	}
+	float, err := number.Float64()
+	s.value = float
+	return err
+}
+
+func (s Scalar) MarshalTOML() ([]byte, error) {
+	// 単独の値は書き出せないので、表に包んで書き出し、値の部分だけを取り出す
+	var buffer bytes.Buffer
+	if err := toml.NewEncoder(&buffer).Encode(map[string]any{"v": s.value}); err != nil {
+		return nil, err
+	}
+	return bytes.TrimPrefix(bytes.TrimSpace(buffer.Bytes()), []byte("v = ")), nil
+}
+
+// Server は、継承・既定値・上書きをすべて解決した後の、サーバー用の設定。
+type Server struct {
+	Description    string            `json:"description" toml:"description"`
+	Version        string            `json:"version" toml:"version"`
+	Loader         string            `json:"loader" toml:"loader"`
+	JavaArgs       []string          `json:"java_args" toml:"java_args"`
+	StopTimeoutSec int               `json:"stop_timeout_sec" toml:"stop_timeout_sec"`
+	Memory         Memory            `json:"memory" toml:"memory"`
+	Restart        Restart           `json:"restart" toml:"restart"`
+	World          World             `json:"world" toml:"world,omitempty"`
+	Properties     map[string]Scalar `json:"properties" toml:"properties"`
+	GameRules      map[string]Scalar `json:"gamerules" toml:"gamerules"`
+	Init           Init              `json:"init" toml:"init"`
+}
+
+type Memory struct {
+	Min string `json:"min" toml:"min"`
+	Max string `json:"max" toml:"max"`
+}
+
+const (
+	RestartNo        = "no"
+	RestartOnFailure = "on-failure"
+)
+
+type Restart struct {
+	Policy     string `json:"policy" toml:"policy"`
+	MaxRetries int    `json:"max_retries,omitempty" toml:"max_retries,omitzero"`
+}
+
+// World の Seed と From は、どちらか一方だけを指定できる。
+type World struct {
+	Seed string `json:"seed,omitempty" toml:"seed,omitempty"`
+	From string `json:"from,omitempty" toml:"from,omitempty"`
+}
+
+type Init struct {
+	Commands []string `json:"commands" toml:"commands"`
+}
+
+// Log は、すべて解決した後のログ用の設定。
+type Log struct {
+	Description string    `json:"description" toml:"description"`
+	Events      Events    `json:"events" toml:"events"`
+	Privacy     Privacy   `json:"privacy" toml:"privacy"`
+	Samples     Samples   `json:"samples" toml:"samples"`
+	Stats       Stats     `json:"stats" toml:"stats"`
+	Retention   Retention `json:"retention" toml:"retention"`
+	Metrics     []Metric  `json:"metrics,omitempty" toml:"metrics,omitempty"`
+}
+
+type Events struct {
+	JoinLeave    bool `json:"join_leave" toml:"join_leave"`
+	Deaths       bool `json:"deaths" toml:"deaths"`
+	Advancements bool `json:"advancements" toml:"advancements"`
+	Chat         bool `json:"chat" toml:"chat"`
+}
+
+type Privacy struct {
+	IP bool `json:"ip" toml:"ip"`
+}
+
+type Samples struct {
+	IntervalSec int      `json:"interval_sec" toml:"interval_sec"`
+	Fields      []string `json:"fields" toml:"fields"`
+}
+
+type Stats struct {
+	Enabled bool `json:"enabled" toml:"enabled"`
+}
+
+type Retention struct {
+	KeepRuns int `json:"keep_runs" toml:"keep_runs"`
+}
+
+type Metric struct {
+	Name   string   `json:"name" toml:"name"`
+	Label  string   `json:"label,omitempty" toml:"label,omitempty"`
+	Source string   `json:"source" toml:"source"`
+	Keys   []string `json:"keys" toml:"keys"`
+	Agg    string   `json:"agg" toml:"agg"`
+}
+
+func defaultServer() Server {
+	return Server{
+		Version:        "latest",
+		Loader:         "vanilla",
+		JavaArgs:       []string{},
+		StopTimeoutSec: 60,
+		Memory:         Memory{Min: "1G", Max: "3G"},
+		Restart:        Restart{Policy: RestartNo},
+		// 26.4 からホワイトリストは既定で有効。mcfleet はホワイトリストを管理しないので無効にする
+		Properties: map[string]Scalar{"white-list": {false}},
+		GameRules:  map[string]Scalar{},
+		Init:       Init{Commands: []string{}},
+	}
+}
+
+func defaultLog() Log {
+	return Log{
+		Events:  Events{JoinLeave: true, Deaths: true, Advancements: true},
+		Samples: Samples{IntervalSec: 10, Fields: []string{"position", "health", "food", "xp"}},
+		Stats:   Stats{Enabled: true},
+	}
+}
+
+// managedProperties は mcfleet が値を決めるので、プリセットには書けない項目。
+var managedProperties = map[string]bool{
+	"server-ip":                 true,
+	"server-port":               true,
+	"enable-rcon":               true,
+	"broadcast-rcon-to-ops":     true,
+	"level-name":                true,
+	"level-seed":                true,
+	"enable-query":              true,
+	"management-server-enabled": true,
+}
+
+var (
+	namePattern     = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`)
+	versionPattern  = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._ -]*$`)
+	propertyPattern = regexp.MustCompile(`^[a-z0-9.-]+$`)
+	secretPattern   = regexp.MustCompile(`password|secret`)
+	gameRulePattern = regexp.MustCompile(`^([a-z0-9_.-]+:)?[a-z0-9_]+$`)
+	metricPattern   = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]*$`)
+	heapPattern     = regexp.MustCompile(`^-Xm[sx]`)
+)
+
+var presetName = schema.Match(namePattern, "英数字で始まる、英数字と - _ だけの64文字以内で指定してください")
+
+var serverShape = schema.Shape{
+	"description": schema.String,
+	"extends":     presetName,
+	"log_preset":  presetName,
+	"version":     schema.Match(versionPattern, `"26.4.1" のような版の名前で指定してください`),
+	"loader": func(value any) (any, error) {
+		if value != "vanilla" {
+			return nil, fmt.Errorf(`"vanilla" だけに対応しています（指定された値: %v）`, value)
+		}
+		return value, nil
+	},
+	"memory": schema.Sub(schema.Shape{"min": size, "max": size}),
+	"java_args": schema.List(func(value any) (any, error) {
+		text, ok := value.(string)
+		if !ok {
+			return nil, errors.New("文字列で指定してください")
+		}
+		if heapPattern.MatchString(text) {
+			return nil, errors.New("メモリは memory で指定してください")
+		}
+		return text, nil
+	}),
+	"stop_timeout_sec": schema.Int(1, 86400),
+	"restart": schema.Sub(schema.Shape{
+		"policy":      schema.OneOf(RestartNo, RestartOnFailure),
+		"max_retries": schema.Int(1, 100),
+	}),
+	"world":      schema.Sub(schema.Shape{"seed": seed, "from": worldPath}),
+	"properties": schema.Map(checkProperty, scalar),
+	"gamerules":  schema.Map(checkGameRule, gameRuleValue),
+	"init":       schema.Sub(schema.Shape{"commands": schema.List(command)}),
+}
+
+var logShape = schema.Shape{
+	"description": schema.String,
+	"extends":     presetName,
+	"events": schema.Sub(schema.Shape{
+		"join_leave": schema.Bool, "deaths": schema.Bool, "advancements": schema.Bool, "chat": schema.Bool,
+	}),
+	"privacy": schema.Sub(schema.Shape{"ip": schema.Bool}),
+	"samples": schema.Sub(schema.Shape{
+		"interval_sec": schema.Int(0, 86400),
+		"fields":       schema.List(schema.OneOf("position", "health", "food", "xp", "inventory")),
+	}),
+	"stats":     schema.Sub(schema.Shape{"enabled": schema.Bool}),
+	"retention": schema.Sub(schema.Shape{"keep_runs": schema.AtLeast(0)}),
+	"metrics":   schema.List(metric),
+}
+
+func size(value any) (any, error) {
+	text, _ := value.(string)
+	_, err := sys.ParseSize(text)
+	return text, err
+}
+
+func seed(value any) (any, error) {
+	switch value := value.(type) {
+	case int64:
+		return strconv.FormatInt(value, 10), nil
+	case string:
+		text := strings.TrimSpace(value)
+		if text != "" && !strings.ContainsAny(text, "\r\n") {
+			return text, nil
+		}
+	}
+	return nil, errors.New("空でない文字列か整数で指定してください（ランダムにするときは項目ごと省く）")
+}
+
+func worldPath(value any) (any, error) {
+	text, _ := value.(string)
+	if !strings.HasPrefix(text, "/") && !strings.HasPrefix(text, "~/") {
+		return nil, errors.New("絶対パスか ~/ で始まるパスで指定してください")
+	}
+	return text, nil
+}
+
+func scalar(value any) (any, error) {
+	switch value := value.(type) {
+	case string, bool, int64:
+		return value, nil
+	case float64:
+		if !math.IsNaN(value) && !math.IsInf(value, 0) {
+			return value, nil
+		}
+	}
+	return nil, errors.New("文字列、数値、true / false のどれかで指定してください")
+}
+
+func checkProperty(key string) error {
+	switch {
+	case managedProperties[key] || strings.HasPrefix(key, "rcon."):
+		return errors.New("mcfleet が管理する項目なので指定できません")
+	case secretPattern.MatchString(key):
+		return errors.New("パスワード類はプリセットに書けません")
+	case !propertyPattern.MatchString(key):
+		return errors.New("server.properties の項目名として正しくありません")
+	}
+	return nil
+}
+
+func checkGameRule(key string) error {
+	if !gameRulePattern.MatchString(key) {
+		return errors.New("keep_inventory のような、小文字と _ の形式で指定してください")
+	}
+	return nil
+}
+
+func gameRuleValue(value any) (any, error) {
+	switch value.(type) {
+	case bool, int64:
+		return value, nil
+	}
+	return nil, errors.New("true / false か整数で指定してください")
+}
+
+func command(value any) (any, error) {
+	text, _ := value.(string)
+	if strings.TrimSpace(text) == "" || strings.ContainsAny(text, "\r\n") {
+		return nil, errors.New("1行の空でない文字列で指定してください")
+	}
+	return text, nil
+}
+
+var metricShape = schema.Shape{
+	"name":   schema.Match(metricPattern, "英字で始まる英数字と _ で指定してください"),
+	"label":  schema.String,
+	"source": schema.OneOf("stats", "events", "samples"),
+	"keys":   schema.List(schema.String),
+	"agg":    schema.OneOf("sum", "count", "avg", "min", "max"),
+}
+
+func metric(value any) (any, error) {
+	checked, err := schema.Sub(metricShape)(value)
+	if err != nil {
+		return nil, err
+	}
+	for _, key := range []string{"name", "source", "keys", "agg"} {
+		if _, ok := checked.(schema.Table)[key]; !ok {
+			return nil, schema.In(key, errors.New("必須の項目です"))
+		}
+	}
+	return checked, nil
+}
+
+// RecordingWarnings は、ゲーム側の設定が原因で、ログ用プリセットが求める記録を取れない組み合わせを返す。
+func RecordingWarnings(server Server, log Log) []string {
+	off := func(rule string) bool {
+		return server.GameRules[rule].value == false || server.GameRules["minecraft:"+rule].value == false
+	}
+	var warnings []string
+	if log.Events.Deaths && off("show_death_messages") {
+		warnings = append(warnings, "ゲームルール show_death_messages が false なので、死亡（deaths）を記録できません")
+	}
+	if log.Events.Advancements && off("show_advancement_messages") {
+		warnings = append(warnings, "ゲームルール show_advancement_messages が false なので、進捗（advancements）を記録できません")
+	}
+	return warnings
+}
+
+// ToTOML は設定を TOML で書き出す。
+func ToTOML(value any) (string, error) {
+	var buffer bytes.Buffer
+	encoder := toml.NewEncoder(&buffer)
+	encoder.Indent = ""
+	err := encoder.Encode(value)
+	return buffer.String(), err
+}
