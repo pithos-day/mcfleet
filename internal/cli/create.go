@@ -76,6 +76,11 @@ func (o createOptions) specs(name string) ([]server.Spec, error) {
 			return nil, usagef("--count と --seeds は同時に指定できません")
 		}
 		seeds = strings.Split(o.seeds, ",")
+		for _, seed := range seeds {
+			if strings.TrimSpace(seed) == "" { // 「1,,3」のような書き間違い
+				return nil, usagef("--seeds に空の値があります")
+			}
+		}
 		o.count = fmt.Sprint(len(seeds))
 	}
 	names, err := numbered(name, o.count)

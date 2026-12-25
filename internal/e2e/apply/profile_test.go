@@ -65,7 +65,7 @@ func TestImportProfile(t *testing.T) {
 		t.Fatalf("取り込みの結果が正しくない: %+v", result)
 	}
 	text := e2e.ReadFile(t, filepath.Join(preset.UserDir(preset.KindServer), "mine.toml"))
-	for _, unwanted := range []string{"hunter2", "server-port", "query.port", "management-server", "1234", "resource-pack"} {
+	for _, unwanted := range []string{"hunter2", "server-port", "query.port", "management-server", "resource-pack"} {
 		if strings.Contains(text, unwanted) {
 			t.Errorf("プリセットに %q が入っている:\n%s", unwanted, text)
 		}
@@ -81,6 +81,14 @@ func TestImportProfile(t *testing.T) {
 		got.Properties["motd"].String() != `日本語 \o/` || got.Properties["max-players"].String() != "8" ||
 		got.Properties["generator-settings"].String() != `{"layers":[]}` {
 		t.Errorf("取り込んだ設定が正しくない: %+v", got)
+	}
+	if srv.Seed != "1234" {
+		t.Errorf("取り込んだシード値 = %q", srv.Seed)
+	}
+	f.Must("create", "random", "--preset", "mine", "--set", "world.seed=")
+	f.Must("create", "chosen", "--preset", "mine", "--set", "world.seed=5")
+	if random, chosen := e2e.Load(t, "random").Seed, e2e.Load(t, "chosen").Seed; random == "" || random == "1234" || chosen != "5" {
+		t.Errorf("シード値を変えられない: %q, %q", random, chosen)
 	}
 	f.Must("start", "a")
 	f.Must("stop", "a")

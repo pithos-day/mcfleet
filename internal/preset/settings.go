@@ -280,17 +280,19 @@ func size(value any) (any, error) {
 	return text, err
 }
 
+// seed は、server.properties の level-seed と同じく、空ならランダムを表す。
+// 継承元のシード値を打ち消すときにも使う。
 func seed(value any) (any, error) {
 	switch value := value.(type) {
 	case int64:
 		return strconv.FormatInt(value, 10), nil
 	case string:
 		text := strings.TrimSpace(value)
-		if text != "" && !strings.ContainsAny(text, "\r\n") {
+		if !strings.ContainsAny(text, "\r\n") {
 			return text, nil
 		}
 	}
-	return nil, errors.New("空でない文字列か整数で指定してください（ランダムにするときは項目ごと省く）")
+	return nil, errors.New("1行の文字列か整数で指定してください（空ならランダム）")
 }
 
 func worldPath(value any) (any, error) {

@@ -144,6 +144,9 @@ func TestSeed(t *testing.T) {
 	settings, _ = mustLoad(t, "x", "world.seed=5")
 	equal(t, "seed は from を消す", settings.World, World{Seed: "5"})
 
+	settings, _ = mustLoad(t, "base", "world.seed=")
+	equal(t, "空のシード値は継承元を打ち消す", settings.World, World{})
+
 	_, err := ParseOverrides([]string{"world.seed=5", "world.from=/w"})
 	wantError(t, err, "同時に指定できません")
 }

@@ -47,7 +47,8 @@ func ReadProfile(dir string) (Profile, error) {
 	}
 	profile.Layer = schema.Table{"description": filepath.Base(dir) + " から取り込んだ設定", "properties": kept}
 	if seed := properties["level-seed"]; seed != "" {
-		note("シード値 %s は入れていません。同じ地形にするときは create --seeds か --set world.seed で指定してください", seed)
+		profile.Layer["world"] = schema.Table{"seed": seed}
+		note("シード値 %s も取り込みました。別の地形にするときは、create に --set world.seed=<値> を付けてください（値を空にするとランダム）", seed)
 	}
 
 	if version, err := jarVersion(filepath.Join(dir, "server.jar")); err == nil {

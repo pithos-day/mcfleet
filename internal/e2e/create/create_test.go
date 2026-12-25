@@ -104,6 +104,7 @@ func TestCreateMany(t *testing.T) {
 	f.Fails("成功 1 台、失敗 3 台（sim-1、sim-2、sim-3）", "create", "sim", "--count", "4")
 	e2e.Load(t, "sim-4") // 失敗しても残りを続ける
 	f.Fails("同時に指定できません", "create", "x", "--count", "2", "--seeds", "1")
+	f.Fails("空の値", "create", "x", "--seeds", "1,,3")
 	f.Fails("1 以上の整数", "create", "x", "--count", "0")
 }
 
