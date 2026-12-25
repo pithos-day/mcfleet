@@ -42,10 +42,10 @@ const fakeJar = "fake net/minecraft/bundler/Main.class"
 
 // Fleet は、使い捨ての保存先、代役の Java、代役の配布サイトの組。
 type Fleet struct {
-	t       *testing.T
-	Root    string
-	portMin int
-	portMax int
+	t    *testing.T
+	Root string
+	// PortMin は、このテストだけが使うポートの範囲の先頭。
+	PortMin int
 
 	mu  sync.Mutex
 	jar string
@@ -60,9 +60,29 @@ func (f *Fleet) ServeJar(body string) {
 	}
 }
 
-// NewFleet は環境変数を書き換えるので、並列のテストからは呼べない。
-// ポートの範囲は、同時に動くほかのパッケージのテストと重ならないようにする。
-func NewFleet(t *testing.T, portMin int) *Fleet {
+const portsPerFleet = 40
+
+// reservePorts は、同時に動くほかのパッケージのテストと重ならないポートの範囲を選ぶ。
+func reservePorts(t *testing.T) int {
+	t.Helper()
+	for block := range 50 {
+		path := filepath.Join(os.TempDir(), fmt.Sprintf("mcfleet-test-ports-%d", block))
+		file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if syscall.Flock(int(file.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) == nil {
+			t.Cleanup(func() { file.Close() })
+			return 26100 + block*portsPerFleet
+		}
+		file.Close()
+	}
+	t.Fatal("テストに使えるポートの範囲が空いていない")
+	return 0
+}
+
+// NewFleet は環境変数を書き換えるので、t.Parallel を使うテストからは呼べない。
+func NewFleet(t *testing.T) *Fleet {
 	t.Helper()
 	// ソケットのパスには長さの上限があるので、長くなる t.TempDir は使わない
 	root, err := os.MkdirTemp("", "mcf")
@@ -70,7 +90,7 @@ func NewFleet(t *testing.T, portMin int) *Fleet {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(root) })
-	f := &Fleet{t: t, Root: root, jar: fakeJar, portMin: portMin, portMax: portMin + 39}
+	f := &Fleet{t: t, Root: root, jar: fakeJar, PortMin: reservePorts(t)}
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(root, "config"))
 	t.Setenv("XDG_DATA_HOME", filepath.Join(root, "data"))
 	t.Setenv("XDG_RUNTIME_DIR", filepath.Join(root, "run"))
@@ -160,7 +180,7 @@ func (f *Fleet) WriteFile(path, text string) {
 func (f *Fleet) WriteConfig(extra string) {
 	f.t.Helper()
 	f.WriteFile(sys.ConfigFile(), fmt.Sprintf("eula = true\nports = { min = %d, max = %d }\njava = { search = [%q] }\n%s",
-		f.portMin, f.portMax, filepath.Join(f.Root, "jdks"), extra))
+		f.PortMin, f.PortMin+portsPerFleet-1, filepath.Join(f.Root, "jdks"), extra))
 }
 
 // Result は CLI を1回実行した結果。

@@ -59,7 +59,7 @@ func Inspect(ctx context.Context, srv server.Server, players bool) (Status, erro
 }
 
 func askSupervisor(ctx context.Context, srv server.Server, run *server.Run, players bool) (Status, error) {
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 	conn, err := connect(ctx, srv, run)
 	if err != nil {

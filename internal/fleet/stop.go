@@ -65,7 +65,7 @@ func waitSupervisorExit(ctx context.Context, srv server.Server) error {
 	defer cancel()
 	held, err := srv.LockSupervisor(ctx)
 	if err != nil {
-		return errors.New("サーバーは終了しましたが、監視プロセスが残っています")
+		return errors.New("監視プロセスが終わりません")
 	}
 	held.Release()
 	return nil
@@ -113,8 +113,14 @@ func Kill(ctx context.Context, srv server.Server) error {
 	case StateOrphaned:
 		return killDirectly(ctx, srv, status.Run)
 	case StateUnresponsive:
+		if status.Run == nil {
+			return supervisor.ErrUnreachable
+		}
 		// 監視プロセスも止まっているので、両方を終わらせる
 		if err := status.Run.Supervisor.Signal(syscall.SIGKILL); err != nil && !errors.Is(err, os.ErrProcessDone) {
+			return err
+		}
+		if err := waitSupervisorExit(ctx, srv); err != nil {
 			return err
 		}
 		return killDirectly(ctx, srv, status.Run)

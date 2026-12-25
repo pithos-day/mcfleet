@@ -66,13 +66,22 @@ func waitReady(ctx context.Context, srv server.Server) error {
 	conn, err := connect(ctx, srv, nil)
 	if err != nil {
 		// 監視プロセスが先に終わっていれば、その理由を示す
-		if run, runErr := srv.LatestRun(); runErr == nil && run != nil && run.EndedAt != nil {
-			return errors.New("準備が終わる前に終了しました。" + supervisor.DescribeEnd(*run))
+		if ended := endedEarly(srv); ended != nil {
+			return ended
 		}
 		return err
 	}
 	defer conn.Close()
 	return conn.WaitReady(ctx)
+}
+
+// endedEarly は、最後の起動回が既に終わっていれば、その終わり方を示すエラーを返す。
+func endedEarly(srv server.Server) error {
+	run, err := srv.LatestRun()
+	if err != nil || run == nil || run.EndedAt == nil {
+		return nil
+	}
+	return errors.New("準備が終わる前に終了しました。" + supervisor.DescribeEnd(*run))
 }
 
 // launch は、監視プロセスを立ち上げ、Java が起動したところまで見届ける。
@@ -186,6 +195,7 @@ func spawn(ctx context.Context, srv server.Server) error {
 	if err != nil {
 		return err
 	}
+	began := time.Now()
 	cmd := exec.Command(self, supervisor.Arg, srv.Name, srv.ID)
 	cmd.Dir = "/"
 	cmd.Stdout, cmd.Stderr = logFile, logFile
@@ -201,6 +211,12 @@ func spawn(ctx context.Context, srv server.Server) error {
 	for {
 		select {
 		case <-exited:
+			// Java がすぐに落ちると、つなぐ前に監視プロセスも終わっている
+			if run, err := srv.LatestRun(); err == nil && run != nil && run.StartedAt.After(began) {
+				if ended := endedEarly(srv); ended != nil {
+					return ended
+				}
+			}
 			message, _ := io.ReadAll(io.NewSectionReader(logFile, offset, 1<<16))
 			return fmt.Errorf("監視プロセスが終了しました:\n%s", strings.TrimSpace(string(message)))
 		case <-ctx.Done():

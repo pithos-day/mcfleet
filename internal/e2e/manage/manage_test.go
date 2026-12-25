@@ -1,10 +1,11 @@
-package main
+package manage
 
 import (
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/pithos-day/mcfleet/internal/e2e"
 	"github.com/pithos-day/mcfleet/internal/fleet"
 	"github.com/pithos-day/mcfleet/internal/server"
 	"github.com/pithos-day/mcfleet/internal/sys"
@@ -24,7 +25,7 @@ type listEntry struct {
 }
 
 func TestListAndExec(t *testing.T) {
-	f := testutil.NewFleet(t, 26100)
+	f := testutil.NewFleet(t)
 	f.Must("create", "sim", "--count", "3", "--tag", "x")
 	f.Must("start", "sim-1", "sim-2")
 	var list []listEntry
@@ -34,7 +35,7 @@ func TestListAndExec(t *testing.T) {
 	}
 	for i, want := range []fleet.State{fleet.StateRunning, fleet.StateRunning, fleet.StateStopped} {
 		got := list[i]
-		if got.State != want || got.Version != "26.4.1" || got.Ports != load(t, got.Name).Ports {
+		if got.State != want || got.Version != "26.4.1" || got.Ports != e2e.Load(t, got.Name).Ports {
 			t.Errorf("一覧の内容が正しくない: %+v", got)
 		}
 		if running := want == fleet.StateRunning; running != (got.PID > 0 && got.MemoryBytes > 0 && got.Players != nil) {
@@ -58,26 +59,26 @@ func TestListAndExec(t *testing.T) {
 	f.Fails("-- の後に", "exec", "sim-1", "seed")
 	f.Fails("対象は", "exec", "sim-1", "--all", "--", "seed")
 	f.Must("exec", "sim-1", "--", "stop")
-	wantState(t, "sim-1", fleet.StateStopped)
-	if run := latestRun(t, "sim-1"); run.EndReason != server.EndStopped {
+	e2e.WantState(t, "sim-1", fleet.StateStopped)
+	if run := e2e.LatestRun(t, "sim-1"); run.EndReason != server.EndStopped {
 		t.Errorf("exec での停止を %s と記録した", run.EndReason)
 	}
 }
 
 func TestInfoAndLogs(t *testing.T) {
-	f := testutil.NewFleet(t, 26100)
+	f := testutil.NewFleet(t)
 	f.Must("create", "a", "--seeds", "5")
 	f.Fails("まだ起動したことがありません", "logs", "a-1")
 	f.Must("info", "a-1")
 	f.Must("start", "a-1")
 	f.Must("stop", "a-1")
 	text := f.Must("info", "a-1")
-	for _, want := range []string{"stopped", "127.0.0.1:26100", latestRun(t, "a-1").ID} {
+	for _, want := range []string{"stopped", server.Address(f.PortMin), e2e.LatestRun(t, "a-1").ID} {
 		if !strings.Contains(text, want) {
 			t.Errorf("info に %q がない:\n%s", want, text)
 		}
 	}
-	if secret := load(t, "a-1").RCONPassword; strings.Contains(f.Must("info", "a-1", "--json"), secret) {
+	if secret := e2e.Load(t, "a-1").RCONPassword; strings.Contains(f.Must("info", "a-1", "--json"), secret) {
 		t.Error("info が RCON のパスワードを表示した")
 	}
 	if logs := f.Must("logs", "a-1", "-n", "1"); strings.Count(logs, "\n") != 1 || !strings.Contains(logs, "Stopping the server") {
@@ -89,17 +90,17 @@ func TestInfoAndLogs(t *testing.T) {
 }
 
 func TestRenameTagRemove(t *testing.T) {
-	f := testutil.NewFleet(t, 26100)
+	f := testutil.NewFleet(t)
 	f.Must("create", "a", "--tag", "old")
 	f.Must("create", "b")
-	id := load(t, "a").ID
+	id := e2e.Load(t, "a").ID
 	f.Fails("既にあります", "rename", "a", "b")
 	f.Must("start", "a")
 	f.Fails("動いています", "rename", "a", "c")
 	f.Fails("動いています", "remove", "a", "--yes")
 	f.Must("stop", "a")
 	f.Must("rename", "a", "c")
-	if load(t, "c").ID != id {
+	if e2e.Load(t, "c").ID != id {
 		t.Error("名前を変えたら ID も変わった")
 	}
 	f.Must("start", "c") // 名前を変えた後も起動できる
@@ -107,12 +108,12 @@ func TestRenameTagRemove(t *testing.T) {
 
 	f.Must("tag", "add", "new", "--all")
 	f.Must("tag", "remove", "old", "c")
-	if tags := load(t, "c").Tags; !slices.Equal(tags, []string{"new"}) {
+	if tags := e2e.Load(t, "c").Tags; !slices.Equal(tags, []string{"new"}) {
 		t.Errorf("タグ = %v", tags)
 	}
 	f.Fails("--yes", "remove", "--tag", "new")
 	f.Must("remove", "--tag", "new", "--yes")
-	if names := entryNames(t, sys.ServersDir()); len(names) != 0 {
+	if names := e2e.EntryNames(t, sys.ServersDir()); len(names) != 0 {
 		t.Errorf("削除した後に残っている: %v", names)
 	}
 }
