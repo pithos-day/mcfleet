@@ -15,16 +15,12 @@ import (
 // Run は、集計の単位になる起動回。
 type Run struct {
 	server.Run
-	Key    string // データベースの中での ID
-	Server string // 今のサーバー名。起動した後に名前を変えていることがある
-	Tags   []string
+	Key    string  // データベースの中での ID
+	Server string  // 今のサーバー名。起動した後に名前を変えていることがある
 	Status *Status // log4mc が動いていなければ nil
 	// BadLines は読めなかった行、MissingLines は番号が抜けている行の数。
 	BadLines, MissingLines int64
 }
-
-// Live は、まだ動いている（終わりが記録されていない）起動回かを返す。
-func (r Run) Live() bool { return r.EndedAt == nil }
 
 // Gaps は、記録に欠けがあれば、その内容を返す。
 func (r Run) Gaps() []string {
@@ -66,7 +62,7 @@ func (f Filter) match(serverID string, run server.Run) bool {
 
 // Runs は、条件に合う起動回を古い順に返す。
 func (x *Index) Runs(ctx context.Context, filter Filter) ([]Run, error) {
-	rows, err := x.db.QueryContext(ctx, `SELECT runs.id, server_id, name, tags, run, status, bad_lines, missing_lines
+	rows, err := x.db.QueryContext(ctx, `SELECT runs.id, server_id, name, run, status, bad_lines, missing_lines
 		FROM runs JOIN servers ON servers.id = server_id ORDER BY started_at, runs.id`)
 	if err != nil {
 		return nil, err
@@ -75,9 +71,9 @@ func (x *Index) Runs(ctx context.Context, filter Filter) ([]Run, error) {
 	var runs []Run
 	for rows.Next() {
 		var r Run
-		var serverID, tags, run string
+		var serverID, run string
 		var status *string
-		if err := rows.Scan(&r.Key, &serverID, &r.Server, &tags, &run, &status, &r.BadLines, &r.MissingLines); err != nil {
+		if err := rows.Scan(&r.Key, &serverID, &r.Server, &run, &status, &r.BadLines, &r.MissingLines); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal([]byte(run), &r.Run); err != nil {
@@ -85,9 +81,6 @@ func (x *Index) Runs(ctx context.Context, filter Filter) ([]Run, error) {
 		}
 		if !filter.match(serverID, r.Run) {
 			continue
-		}
-		if err := json.Unmarshal([]byte(tags), &r.Tags); err != nil {
-			return nil, err
 		}
 		if status != nil {
 			if err := json.Unmarshal([]byte(*status), &r.Status); err != nil {
@@ -101,11 +94,11 @@ func (x *Index) Runs(ctx context.Context, filter Filter) ([]Run, error) {
 
 // Session は、1人のプレイヤーの、参加から退出までの1回分。
 type Session struct {
-	RunKey, ID, Player string
-	StartedAt          time.Time
-	EndedAt            *time.Time
-	Reason             string
-	Totals             map[string]any // 記録がなければ nil
+	ID, Player string
+	StartedAt  time.Time
+	EndedAt    *time.Time
+	Reason     string
+	Totals     map[string]any // 記録がなければ nil
 }
 
 // Sessions は、起動回のセッションを、参加した順に返す。
@@ -118,7 +111,7 @@ func (x *Index) Sessions(ctx context.Context, runKey string) ([]Session, error) 
 	defer rows.Close()
 	var sessions []Session
 	for rows.Next() {
-		s := Session{RunKey: runKey}
+		var s Session
 		var started int64
 		var ended *int64
 		var totals *string

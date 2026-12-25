@@ -63,7 +63,6 @@ func (c Cell) Value(agg string) (float64, bool) {
 
 // Measurement は、起動回1つの、プレイヤーごとの集計値。
 type Measurement struct {
-	Run      Run
 	Sessions map[string]int             // プレイヤーごとの参加回数
 	Cells    map[string]map[string]Cell // プレイヤー → 項目名 → 値
 	Causes   map[string]map[string]int  // プレイヤー → 死因 → 回数
@@ -71,7 +70,7 @@ type Measurement struct {
 
 // Measure は、起動回1つを集計する。
 func (x *Index) Measure(ctx context.Context, run Run, metrics []preset.Metric) (Measurement, error) {
-	m := Measurement{Run: run, Sessions: map[string]int{}, Cells: map[string]map[string]Cell{}, Causes: map[string]map[string]int{}}
+	m := Measurement{Sessions: map[string]int{}, Cells: map[string]map[string]Cell{}, Causes: map[string]map[string]int{}}
 	sessions, err := x.Sessions(ctx, run.Key)
 	if err != nil {
 		return m, err

@@ -296,7 +296,7 @@ func TestIncrementalImport(t *testing.T) {
 		}
 		return events, runs[0]
 	}
-	if events, run := count(); events != 1 || run.BadLines != 0 || !run.Live() {
+	if events, run := count(); events != 1 || run.BadLines != 0 || run.EndedAt != nil {
 		t.Errorf("書きかけの行がある間: %d 件、%+v", events, run)
 	}
 	f.raw(eventsFile, half[20:])
@@ -308,7 +308,7 @@ func TestIncrementalImport(t *testing.T) {
 	f.event("death", "Kai", "")
 	f.finish()
 	events, run := count()
-	if events != 3 || run.BadLines != 2 || run.MissingLines != 1 || run.Live() {
+	if events != 3 || run.BadLines != 2 || run.MissingLines != 1 || run.EndedAt == nil {
 		t.Errorf("終わった後: %d 件、%+v", events, run)
 	}
 	if want := []string{"1 行を書けなかった", "2 行を読めない"}; !slices.Equal(run.Gaps(), want) {
