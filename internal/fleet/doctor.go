@@ -129,7 +129,7 @@ func (d *doctor) checkJava(servers []server.Server) {
 func (d *doctor) checkServers(ctx context.Context, servers []server.Server) {
 	owners := map[int]string{}
 	for _, srv := range servers {
-		status, err := Inspect(ctx, srv, false)
+		status, err := Inspect(ctx, srv)
 		if err != nil {
 			d.add(LevelError, srv.Name, "%v", err)
 			continue

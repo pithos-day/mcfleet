@@ -32,7 +32,7 @@ func Stop(ctx context.Context, name string, progress Progress) (StopResult, erro
 		return result, err
 	}
 	defer held.Release()
-	status, err := Inspect(ctx, srv, false)
+	status, err := Inspect(ctx, srv)
 	if err != nil {
 		return result, err
 	}
@@ -103,7 +103,7 @@ func stopOrphan(ctx context.Context, srv server.Server, run *server.Run) error {
 // Kill は、応答しないサーバーを強制終了する。保存していない変更は失われる。
 // ほかの操作が終わらないときにも使えるよう、サーバーのロックは取らない。
 func Kill(ctx context.Context, srv server.Server) error {
-	status, err := Inspect(ctx, srv, false)
+	status, err := Inspect(ctx, srv)
 	if err != nil {
 		return err
 	}

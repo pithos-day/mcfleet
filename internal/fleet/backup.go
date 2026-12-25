@@ -109,7 +109,7 @@ func CreateBackup(ctx context.Context, srv server.Server, cfg config.Config, pro
 // withQuietWorld は、ワールドのファイルが変わらない状態にして action を行う。
 // 動いているサーバーでは、その間だけ自動保存を止める。サーバーのロックを持って呼ぶこと。
 func withQuietWorld(ctx context.Context, srv server.Server, action func(live bool) error) error {
-	status, err := Inspect(ctx, srv, false)
+	status, err := Inspect(ctx, srv)
 	if err != nil {
 		return err
 	}

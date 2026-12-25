@@ -35,7 +35,16 @@ type Status struct {
 }
 
 // Inspect はサーバーの今の状態を調べる。記録は書き換えない。
-func Inspect(ctx context.Context, srv server.Server, players bool) (Status, error) {
+func Inspect(ctx context.Context, srv server.Server) (Status, error) {
+	return inspect(ctx, srv, false)
+}
+
+// InspectWithPlayers は、参加しているプレイヤーも調べる。サーバーが重いと、その分だけ待つ。
+func InspectWithPlayers(ctx context.Context, srv server.Server) (Status, error) {
+	return inspect(ctx, srv, true)
+}
+
+func inspect(ctx context.Context, srv server.Server, withPlayers bool) (Status, error) {
 	run, err := srv.LatestRun()
 	if err != nil {
 		return Status{}, err
@@ -45,7 +54,7 @@ func Inspect(ctx context.Context, srv server.Server, players bool) (Status, erro
 		return Status{}, err
 	}
 	if supervised {
-		return askSupervisor(ctx, srv, run, players)
+		return askSupervisor(ctx, srv, run, withPlayers)
 	}
 	status := Status{State: StateStopped, Run: run}
 	switch {
@@ -58,19 +67,19 @@ func Inspect(ctx context.Context, srv server.Server, players bool) (Status, erro
 	return status, nil
 }
 
-func askSupervisor(ctx context.Context, srv server.Server, run *server.Run, players bool) (Status, error) {
+func askSupervisor(ctx context.Context, srv server.Server, run *server.Run, withPlayers bool) (Status, error) {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 	conn, err := connect(ctx, srv, run)
 	if err != nil {
 		// 終わる直前か、応答しないかのどちらか。もう一度見れば区別できる
 		if running, lockErr := srv.SupervisorRunning(); lockErr == nil && !running {
-			return Inspect(ctx, srv, players)
+			return inspect(ctx, srv, withPlayers)
 		}
 		return Status{State: StateUnresponsive, Run: run}, nil
 	}
 	defer conn.Close()
-	answer, err := conn.Status(ctx, players)
+	answer, err := conn.Status(ctx, withPlayers)
 	if err != nil {
 		return Status{State: StateUnresponsive, Run: run}, nil
 	}
@@ -111,7 +120,7 @@ func connect(ctx context.Context, srv server.Server, run *server.Run) (*supervis
 
 // connectRunning は、監視プロセスのある、動いているサーバーにつなぐ。
 func connectRunning(ctx context.Context, srv server.Server) (*supervisor.Conn, error) {
-	status, err := Inspect(ctx, srv, false)
+	status, err := Inspect(ctx, srv)
 	if err != nil {
 		return nil, err
 	}

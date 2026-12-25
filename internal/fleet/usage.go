@@ -35,7 +35,7 @@ func Survey(ctx context.Context, servers []server.Server) []Overview {
 
 func survey(ctx context.Context, srv server.Server) Overview {
 	o := Overview{Server: srv}
-	if o.Status, o.Err = Inspect(ctx, srv, true); o.Err != nil {
+	if o.Status, o.Err = InspectWithPlayers(ctx, srv); o.Err != nil {
 		return o
 	}
 	if run := o.Status.Run; run.ProcessAlive() {

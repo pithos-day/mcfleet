@@ -97,7 +97,7 @@ func launch(ctx context.Context, srv server.Server, cfg config.Config, force boo
 	}
 	defer held.Release()
 
-	status, err := Inspect(ctx, srv, false)
+	status, err := Inspect(ctx, srv)
 	if err != nil {
 		return false, err
 	}

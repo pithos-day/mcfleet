@@ -17,7 +17,7 @@ func withStopped(ctx context.Context, srv server.Server, progress Progress, acti
 		return err
 	}
 	defer held.Release()
-	status, err := Inspect(ctx, srv, false)
+	status, err := Inspect(ctx, srv)
 	if err != nil {
 		return err
 	}

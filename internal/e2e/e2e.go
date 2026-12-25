@@ -61,7 +61,7 @@ func LatestRun(t *testing.T, name string) *server.Run {
 
 func State(t *testing.T, name string) fleet.State {
 	t.Helper()
-	status, err := fleet.Inspect(t.Context(), Load(t, name), false)
+	status, err := fleet.Inspect(t.Context(), Load(t, name))
 	if err != nil {
 		t.Fatal(err)
 	}
