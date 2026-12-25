@@ -2,11 +2,11 @@
 
 このプロジェクトの主な変更を記録する。形式は [Keep a Changelog](https://keepachangelog.com/ja/1.1.0/) に、バージョンは [Semantic Versioning](https://semver.org/lang/ja/) に従う。1.0.0 になるまでは、マイナーバージョンが上がるときに互換性のない変更が入ることがある。
 
-## [Unreleased]
+## [0.2.0] - 2026-12-26
 
 ### Added
 
-- 組み込みのプリセット `paper-vanilla` を追加。Paper がバニラから変えている挙動を、設定できる範囲で元に戻す（Paper 26.4 以降）。詳しくは [docs/presets.md](docs/presets.md#paper-vanilla)
+- 組み込みのプリセット `paper-vanilla` を追加。Paper がバニラから変えている挙動を、設定できる範囲で元に戻す（Paper 26.4 以降）。詳しくは [docs/presets.md](https://github.com/pithos-day/mcfleet/blob/v0.2.0/docs/presets.md#paper-vanilla)
 - `mcfleet --version` で、mcfleet の版を表示する。
 - サーバーのポートを指定できる。`create` と `clone` では `--port`、作成済みのサーバーでは `mcfleet port <名前> <番号>` を使う。
 
@@ -31,4 +31,5 @@
 - **プライバシー:** コンソールの記録では、IP アドレス、チャットの本文、プレイヤーが打ったコマンドの引数を既定で伏せる。サーバー自身が書く `data/logs/` は対象外。
 - **点検:** `doctor` で、Java、ポート、メモリ、残ったプロセスやファイルを調べられる。
 
+[0.2.0]: https://github.com/pithos-day/mcfleet/releases/tag/v0.2.0
 [0.1.0]: https://github.com/pithos-day/mcfleet/releases/tag/v0.1.0
