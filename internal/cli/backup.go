@@ -38,7 +38,10 @@ type backupJSON struct {
 }
 
 func summarize(b fleet.Backup) backupJSON {
-	return backupJSON{b.ServerName, b.ID, b.CreatedAt, b.Kind, b.Live, b.Size, b.Settings.Server.Loader, b.Version, b.WorldDir()}
+	return backupJSON{
+		Server: b.ServerName, ID: b.ID, CreatedAt: b.CreatedAt, Kind: b.Kind, Live: b.Live, Size: b.Size,
+		Loader: b.Settings.Server.Loader, Version: b.Version, World: b.WorldDir(),
+	}
 }
 
 func setupBackupCreate(flags *flag.FlagSet) runFunc {

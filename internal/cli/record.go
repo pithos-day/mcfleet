@@ -155,8 +155,9 @@ func setupRuns(flags *flag.FlagSet) runFunc {
 			}
 			gaps := run.Gaps()
 			entries = append(entries, entry{
-				run.Server, run.ID, run.StartedAt, run.EndedAt, run.EndReason, run.Loader, run.Version, run.Build, run.Seed,
-				len(players), run.Status, append([]string{}, gaps...),
+				Server: run.Server, ID: run.ID, StartedAt: run.StartedAt, EndedAt: run.EndedAt, EndReason: run.EndReason,
+				Loader: run.Loader, Version: run.Version, Build: run.Build, Seed: run.Seed,
+				Players: len(players), Recorder: run.Status, Gaps: append([]string{}, gaps...),
 			})
 			ended := time.Now()
 			if run.EndedAt != nil {

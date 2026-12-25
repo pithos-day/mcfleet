@@ -37,7 +37,10 @@ type createResult struct {
 
 func newCreateResult(srv server.Server, settings server.Settings) createResult {
 	target := settings.Target()
-	return createResult{srv.ID, target.Loader, target.Version, target.Build, srv.Ports, srv.Seed, srv.Preset}
+	return createResult{
+		ID: srv.ID, Loader: target.Loader, Version: target.Version, Build: target.Build,
+		Ports: srv.Ports, Seed: srv.Seed, Preset: srv.Preset,
+	}
 }
 
 type createOptions struct {

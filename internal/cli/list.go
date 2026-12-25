@@ -212,9 +212,11 @@ func loadRecentRuns(srv server.Server) ([]runJSON, error) {
 		if err != nil {
 			return nil, err
 		}
+		gaps := record.Run{Run: run, Status: status}.Gaps()
 		runs = append(runs, runJSON{
-			run.ID, run.StartedAt, run.EndedAt, run.EndReason, run.ExitCode, run.Signal, run.Note,
-			run.Warnings, run.LostLines, run.LastLines, status, append([]string{}, (record.Run{Run: run, Status: status}).Gaps()...),
+			ID: run.ID, StartedAt: run.StartedAt, EndedAt: run.EndedAt, EndReason: run.EndReason,
+			ExitCode: run.ExitCode, Signal: run.Signal, Note: run.Note, Warnings: run.Warnings,
+			LostLines: run.LostLines, LastLines: run.LastLines, Recorder: status, Gaps: append([]string{}, gaps...),
 		})
 	}
 	return runs, nil
