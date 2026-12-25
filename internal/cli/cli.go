@@ -48,7 +48,7 @@ func commands() []command {
 	return slices.Concat(
 		createCommands, lifecycleCommands, listCommands, logsCommands, manageCommands, backupCommands,
 		presetCommands, applyCommands, versionCommands, doctorCommands,
-		recordCommands, compareCommands,
+		runsCommands, eventsCommands, reportCommands, compareCommands, exportCommands, pruneCommands,
 	)
 }
 
