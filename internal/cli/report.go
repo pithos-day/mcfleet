@@ -188,7 +188,7 @@ func printReportTable(rows []record.Row, columns []preset.Metric, by string, per
 		return
 	}
 	rowLabel := map[string]string{record.ByPlayer: "プレイヤー", record.ByServer: "サーバー", record.ByRun: "起動回"}[by]
-	header := []string{rowLabel, "回数"}
+	header := []string{rowLabel, "起動回数"}
 	for _, metric := range columns {
 		header = append(header, metricLabel(metric))
 	}

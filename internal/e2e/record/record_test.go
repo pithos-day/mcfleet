@@ -197,7 +197,7 @@ func TestReport(t *testing.T) {
 		t.Errorf("サーバーごとの集計 = %+v", rows)
 	}
 	table := f.Must("report", "--all")
-	for _, want := range []string{"ダイヤ", "2時間", "123m", "lava"} {
+	for _, want := range []string{"起動回数", "ダイヤ", "2時間", "123m", "lava"} {
 		if !strings.Contains(table, want) {
 			t.Errorf("集計表に %q がない:\n%s", want, table)
 		}
