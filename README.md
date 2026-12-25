@@ -31,6 +31,7 @@ mcfleet <コマンド> [オプション]
 | `create` / `clone` / `rename` / `remove` | サーバーを作る、複製する、名前を変える、削除する |
 | `start` / `stop` / `restart` / `kill` | 起動、安全な停止、再起動、強制終了 |
 | `list` / `info` / `logs` | 一覧、詳細、コンソールの記録 |
+| `port` | 作成済みのサーバーのポートを変える |
 | `exec` | サーバーにコマンドを送る |
 | `tag add` / `remove` | タグを付ける、外す |
 | `backup create` / `list` / `restore` / `remove` | ワールドのバックアップ |
@@ -47,6 +48,7 @@ mcfleet <コマンド> [オプション]
 ```sh
 mcfleet create survival                             # 既定のプリセットで1台作る
 mcfleet create lab --count 3 --tag exp              # lab-1〜lab-3 を作り、タグを付ける
+mcfleet create main --port 25565                    # ポートを指定して作る
 mcfleet start --tag exp                             # まとめて起動する
 mcfleet exec --all -- time set day                  # 全部のサーバーにコマンドを送る
 mcfleet preset import ~/minecraft mine --default    # 既存のサーバーの設定を既定にする

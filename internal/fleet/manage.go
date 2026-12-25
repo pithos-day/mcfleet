@@ -48,6 +48,14 @@ func Rename(ctx context.Context, srv server.Server, name string, progress Progre
 	})
 }
 
+// SetPort はゲームのポートを変える。RCON のポートは変えない。
+func SetPort(ctx context.Context, srv server.Server, port int, progress Progress) error {
+	if srv.Ports.Game == port {
+		return nil
+	}
+	return withStopped(ctx, srv, progress, func() error { return srv.SetGamePort(ctx, port) })
+}
+
 // Remove はサーバーを削除する。バックアップは残す。
 func Remove(ctx context.Context, srv server.Server, progress Progress) error {
 	return withStopped(ctx, srv, progress, func() error {

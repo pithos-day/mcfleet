@@ -7,6 +7,7 @@
 ### Added
 
 - `mcfleet --version` で、mcfleet の版を表示する。
+- サーバーのポートを指定できる。`create` と `clone` では `--port`、作成済みのサーバーでは `mcfleet port <名前> <番号>` を使う。
 
 ## [0.1.0] - 2026-12-26
 

@@ -16,6 +16,7 @@ import (
 var manageCommands = []command{
 	{"exec", targetUsage + " [--json] -- <コマンド>", "コマンドを送り、サーバーごとの返答を表示する", setupExec},
 	{"rename", "<今の名前> <新しい名前>", "名前を変える。止まっているサーバーだけに使える", setupRename},
+	{"port", "<名前> <番号>", "ゲームのポートを変える。止まっているサーバーだけに使える", setupPort},
 	{"tag add", "<タグ> " + targetUsage, "タグを付ける", setupTag(true)},
 	{"tag remove", "<タグ> " + targetUsage, "タグを外す", setupTag(false)},
 	{"remove", targetUsage + " [--yes] [--json]", "サーバーと、その記録を削除する。バックアップは残す", setupRemove},
@@ -72,6 +73,27 @@ func setupRename(*flag.FlagSet) runFunc {
 			return err
 		}
 		fmt.Printf("%s を %s に変えました\n", args[0], args[1])
+		return nil
+	}
+}
+
+func setupPort(*flag.FlagSet) runFunc {
+	return func(ctx context.Context, args []string) error {
+		if len(args) != 2 {
+			return usagef("サーバー名とポートの番号を指定してください")
+		}
+		port, err := parsePort(args[1])
+		if err != nil {
+			return err
+		}
+		srv, err := server.Load(args[0])
+		if err != nil {
+			return err
+		}
+		if err := fleet.SetPort(ctx, srv, port, progress); err != nil {
+			return err
+		}
+		fmt.Printf("%s のポートを %d にしました\n", srv.Name, port)
 		return nil
 	}
 }

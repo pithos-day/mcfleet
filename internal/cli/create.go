@@ -19,8 +19,8 @@ import (
 var createCommands = []command{
 	{
 		"create",
-		"<名前> [--count N | --seeds 1,2,3] [--preset P] [--log L] [--set キー=値]... [--tag T]... [--json]",
-		"サーバーを作る。--count と --seeds では、<名前>-1 のような名前で複数台を作る。--preset を省くと、preset default で選んだものを使う",
+		"<名前> [--count N | --seeds 1,2,3] [--port N] [--preset P] [--log L] [--set キー=値]... [--tag T]... [--json]",
+		"サーバーを作る。--count と --seeds では、<名前>-1 のような名前で複数台を作る。--port を省くと、空いているポートを選ぶ。--preset を省くと、preset default で選んだものを使う",
 		setupCreate,
 	},
 }
@@ -44,8 +44,8 @@ func newCreateResult(srv server.Server, settings server.Settings) createResult {
 }
 
 type createOptions struct {
-	count, seeds, preset, log string
-	set, tags                 listFlag
+	count, seeds, port, preset, log string
+	set, tags                       listFlag
 }
 
 var tagPattern = regexp.MustCompile(`^[^\s,]{1,64}$`)
@@ -111,6 +111,10 @@ func (o createOptions) specs(name string) ([]server.Spec, error) {
 		}
 		count = len(seeds)
 	}
+	port, err := optionalPort(o.port, count != 0)
+	if err != nil {
+		return nil, err
+	}
 	names := numbered(name, count)
 	specs := make([]server.Spec, len(names))
 	for i, name := range names {
@@ -126,7 +130,7 @@ func (o createOptions) specs(name string) ([]server.Spec, error) {
 			return nil, err
 		}
 		specs[i] = server.Spec{
-			Name: name, Tags: slices.Compact(slices.Sorted(slices.Values(o.tags))),
+			Name: name, Port: port, Tags: slices.Compact(slices.Sorted(slices.Values(o.tags))),
 			Preset: o.preset, LogOverride: o.log, Overrides: overrides, Settings: settings,
 		}
 	}
@@ -160,6 +164,7 @@ func setupCreate(flags *flag.FlagSet) runFunc {
 	var options createOptions
 	flags.StringVar(&options.count, "count", "", "")
 	flags.StringVar(&options.seeds, "seeds", "", "")
+	flags.StringVar(&options.port, "port", "", "")
 	flags.StringVar(&options.preset, "preset", "", "")
 	flags.StringVar(&options.log, "log", "", "")
 	flags.Var(&options.set, "set", "")

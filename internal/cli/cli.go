@@ -15,6 +15,7 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/pithos-day/mcfleet/internal/config"
 	"github.com/pithos-day/mcfleet/internal/supervisor"
 )
 
@@ -221,6 +222,26 @@ func optionalPositive(name, text string) (int, error) {
 		return 0, usagef("--%s には 1 以上の整数を指定してください", name)
 	}
 	return number, nil
+}
+
+// parsePort は、ポートの番号を読む。
+func parsePort(text string) (int, error) {
+	port, err := strconv.Atoi(text)
+	if err != nil || strconv.Itoa(port) != text || port < config.MinPort || port > config.MaxPort {
+		return 0, usagef("ポートには %d〜%d の整数を指定してください", config.MinPort, config.MaxPort)
+	}
+	return port, nil
+}
+
+// optionalPort は --port の値を読む。省略されていれば 0 を返す。
+func optionalPort(text string, many bool) (int, error) {
+	if text == "" {
+		return 0, nil
+	}
+	if many {
+		return 0, usagef("--port は、複数台を作るときには指定できません")
+	}
+	return parsePort(text)
 }
 
 // listFlag は、繰り返し指定できるオプション。

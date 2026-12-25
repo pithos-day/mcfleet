@@ -49,8 +49,14 @@ type Backup struct {
 	Keep int `json:"keep"`
 }
 
+// MinPort と MaxPort は、サーバーに使えるポートの範囲。
+const (
+	MinPort = 1024
+	MaxPort = 65535
+)
+
 // ReservedPorts は Minecraft の既定のポートと、作者のほかのツールが使うポート。
-// 設定にかかわらず割り当てない。
+// 設定にかかわらず、自動では割り当てない。利用者が番号を指定したときは使える。
 var ReservedPorts = []int{25565, 25602, 25603, 25604, 4960}
 
 func defaults() Config {
@@ -75,8 +81,8 @@ var shape = schema.Shape{
 	"eula":           schema.Bool,
 	"default_preset": schema.String,
 	"ports": schema.Sub(schema.Shape{
-		"min":     schema.Int(1024, 65535),
-		"max":     schema.Int(1024, 65535),
+		"min":     schema.Int(MinPort, MaxPort),
+		"max":     schema.Int(MinPort, MaxPort),
 		"exclude": schema.List(schema.Int(1, 65535)),
 	}),
 	"java": schema.Sub(schema.Shape{"search": schema.List(schema.String)}),

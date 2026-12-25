@@ -11,8 +11,10 @@ import (
 )
 
 // Clone は、ワールドと設定を複製した新しいサーバーを作る。
-// ID、ポート、パスワードは新しく割り当て、起動回の記録は引き継がない。
-func Clone(ctx context.Context, source server.Server, name string, cfg config.Config, progress Progress) (server.Server, error) {
+// ID、ポート、パスワードは新しく割り当て、起動回の記録は引き継がない。port が 0 なら、ゲームのポートも自動で選ぶ。
+func Clone(
+	ctx context.Context, source server.Server, name string, port int, cfg config.Config, progress Progress,
+) (server.Server, error) {
 	held, err := lock(ctx, source, progress)
 	if err != nil {
 		return server.Server{}, err
@@ -28,7 +30,7 @@ func Clone(ctx context.Context, source server.Server, name string, cfg config.Co
 	}
 	// 初回コマンドを実行済みなら、その結果はワールドに入っているので、複製先では実行しない
 	record := server.Record{
-		Tags: slices.Clone(source.Tags), Seed: source.Seed,
+		Tags: slices.Clone(source.Tags), Ports: server.Ports{Game: port}, Seed: source.Seed,
 		InitDone: source.InitDone, PlayersPending: source.PlayersPending,
 		Preset: source.Preset, LogOverride: source.LogOverride, Overrides: source.Overrides,
 	}

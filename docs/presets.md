@@ -83,7 +83,7 @@ commands = ["time set noon"]
 | `init.commands` | `[]` | 最初の起動で1回だけ実行するコマンド |
 
 - パスは、絶対パスか `~/` で始める。
-- ポート、RCON、待ち受けるアドレス、`level-name` などは mcfleet が決めるので、`properties` には書けない。`log-ips` は、ログ用プリセットの `privacy.ip` に従う。
+- ポート、RCON、待ち受けるアドレス、`level-name` などは mcfleet が決めるので、`properties` には書けない。ゲームのポートは、`create` と `clone` の `--port` か、`mcfleet port <名前> <番号>` で指定できる（`ports.min` / `max` / `exclude` の制限は受けない）。`log-ips` は、ログ用プリセットの `privacy.ip` に従う。
 - パスワード類は書けない。
 
 ### log4mc
@@ -153,8 +153,8 @@ agg = "sum"
 |---|---|---|
 | `eula` | `false` | EULA に同意したか。初回の質問に答えると書き込む |
 | `default_preset` | 空 | `create` で `--preset` を省いたときのプリセット。`preset default` で変える |
-| `ports.min` / `max` | `25700` / `25999` | 割り当てるポートの範囲。1台で2つ使う |
-| `ports.exclude` | `[]` | 使わないポート。25565、25602〜25604、4960 はいつも避ける |
+| `ports.min` / `max` | `25700` / `25999` | 自動で割り当てるポートの範囲。1台で2つ使う |
+| `ports.exclude` | `[]` | 自動では割り当てないポート。25565、25602〜25604、4960 はいつも避ける |
 | `java.search` | `["~/.jdks", "/usr/lib/jvm"]` | Java を探すフォルダ |
 | `start.concurrency` | `2` | 同時に起動する台数 |
 | `start.timeout_sec` | `300` | 起動の完了を待つ秒数 |

@@ -2,6 +2,7 @@ package manage
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -104,6 +105,37 @@ func TestInfoAndLogs(t *testing.T) {
 	if logs := f.Must("logs", "a-1"); !strings.Contains(logs, "WARNING: 起動直後に混ざる") {
 		t.Errorf("logs = %q", logs)
 	}
+}
+
+func TestPort(t *testing.T) {
+	f := testutil.NewFleet(t)
+	f.Must("create", "a")
+	f.Must("create", "b")
+	before := e2e.Load(t, "a").Ports
+	port := f.PortMin + 20
+	text := strconv.Itoa(port)
+
+	f.Must("start", "a")
+	f.Fails("動いています", "port", "a", text)
+	f.Must("port", "a", strconv.Itoa(before.Game)) // 今と同じなら何もしない
+	f.Must("stop", "a")
+	f.Fails(`サーバー "b" が使っています`, "port", "a", strconv.Itoa(e2e.Load(t, "b").Ports.Game))
+	f.Fails(`サーバー "a" の RCON が使っています`, "port", "a", strconv.Itoa(before.RCON))
+	f.Misuse("1024〜65535 の整数", "port", "a", "80")
+	f.Misuse("番号を指定してください", "port", "a")
+	if got := e2e.Load(t, "a").Ports; got != before {
+		t.Errorf("失敗したのにポートが変わった: %+v", got)
+	}
+
+	f.Must("port", "a", text)
+	if got, want := e2e.Load(t, "a").Ports, (server.Ports{Game: port, RCON: before.RCON}); got != want {
+		t.Errorf("ポート = %+v、期待は %+v", got, want)
+	}
+	f.Must("start", "a")
+	if server.PortFree(port) || !server.PortFree(before.Game) {
+		t.Error("新しいポートで待ち受けていない")
+	}
+	e2e.Exec(t, "a", "seed") // RCON も使える
 }
 
 func TestRenameTagRemove(t *testing.T) {

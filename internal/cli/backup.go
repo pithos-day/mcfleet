@@ -21,7 +21,7 @@ var backupCommands = []command{
 	{"backup list", "[<サーバー名>...] [--json]", "バックアップの一覧を表示する。削除したサーバーのものも含む", setupBackupList},
 	{"backup restore", "<サーバー名> [<日時>] [--force] [--yes] [--json]", "ワールドを戻す。日時を省くと最新のもの。今のワールドは先に退避する", setupBackupRestore},
 	{"backup remove", "<サーバー名> <日時>... [--yes]", "バックアップを削除する", setupBackupRemove},
-	{"clone", "<元> <先> [--count N] [--json]", "ワールドと設定を複製したサーバーを作る。元は動かしたままでよい", setupClone},
+	{"clone", "<元> <先> [--count N | --port N] [--json]", "ワールドと設定を複製したサーバーを作る。元は動かしたままでよい", setupClone},
 }
 
 // backupJSON は、設定の写しを除いたバックアップの要約。
@@ -186,6 +186,7 @@ func setupBackupRemove(flags *flag.FlagSet) runFunc {
 
 func setupClone(flags *flag.FlagSet) runFunc {
 	count := flags.String("count", "", "")
+	portText := flags.String("port", "", "")
 	asJSON := flags.Bool("json", false, "")
 	return func(ctx context.Context, args []string) error {
 		if len(args) != 2 {
@@ -199,13 +200,17 @@ func setupClone(flags *flag.FlagSet) runFunc {
 		if err != nil {
 			return err
 		}
+		port, err := optionalPort(*portText, copies != 0)
+		if err != nil {
+			return err
+		}
 		names := numbered(args[1], copies)
 		cfg, err := config.Load()
 		if err != nil {
 			return err
 		}
 		outcomes := runBatch(names, 1, func(name string) (createResult, error) {
-			created, err := fleet.Clone(ctx, source, name, cfg, progress)
+			created, err := fleet.Clone(ctx, source, name, port, cfg, progress)
 			if err != nil {
 				return createResult{}, err
 			}

@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/pithos-day/mcfleet/internal/e2e"
@@ -120,6 +121,72 @@ func TestPortsInUse(t *testing.T) {
 	f.Must("create", "a")
 	if ports := usedPorts(t); !slices.Equal(ports, []int{f.PortMin + 1, f.PortMin + 2}) {
 		t.Errorf("使用中のポートを避けていない: %v", ports)
+	}
+}
+
+func TestCreateWithPort(t *testing.T) {
+	f := testutil.NewFleet(t)
+	excluded, outside := f.PortMin+5, f.PortMin+20
+	config := e2e.ReadFile(t, sys.ConfigFile())
+	config = regexp.MustCompile(`max = \d+`).ReplaceAllString(config, fmt.Sprintf("max = %d, exclude = [%d]", f.PortMin+10, excluded))
+	f.WriteFile(sys.ConfigFile(), config)
+
+	// 自動の割り当てが最初に選ぶ番号を指定しても、RCON と重ならない。設定の範囲と除外は、指定した番号には効かない
+	for i, port := range []int{f.PortMin, excluded, outside} {
+		name := fmt.Sprintf("s%d", i)
+		f.Must("create", name, "--port", strconv.Itoa(port))
+		s := e2e.Load(t, name)
+		if want := (server.Ports{Game: port, RCON: f.PortMin + 1 + i}); s.Ports != want {
+			t.Errorf("%s のポート = %+v、期待は %+v", name, s.Ports, want)
+		}
+		if text := e2e.ReadFile(t, filepath.Join(s.DataDir(), "server.properties")); !strings.Contains(text, fmt.Sprintf("server-port=%d\n", port)) {
+			t.Errorf("server.properties に指定したポートがない:\n%s", text)
+		}
+	}
+
+	f.Fails(`サーバー "s0" が使っています`, "create", "x", "--port", strconv.Itoa(f.PortMin))
+	f.Fails(`サーバー "s0" の RCON が使っています`, "clone", "s1", "x", "--port", strconv.Itoa(f.PortMin+1))
+	busy := f.PortMin + 25
+	listener, err := net.Listen("tcp", server.Address(busy))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	f.Fails("ほかのプロセスが使っています", "create", "x", "--port", strconv.Itoa(busy))
+	for _, port := range []string{"1023", "65536", "0", "-1", "abc", "025565"} {
+		f.Misuse("1024〜65535 の整数", "create", "x", "--port", port)
+	}
+	f.Misuse("複数台", "create", "x", "--port", "30000", "--count", "2")
+	f.Misuse("複数台", "create", "x", "--port", "30000", "--seeds", "1,2")
+	f.Misuse("複数台", "clone", "s0", "x", "--port", "30000", "--count", "2")
+	if names := e2e.EntryNames(t, sys.ServersDir()); !slices.Equal(names, []string{"s0", "s1", "s2"}) {
+		t.Errorf("失敗した作成の跡が残っている: %v", names)
+	}
+
+	cloned := f.PortMin + 21
+	f.Must("clone", "s0", "copy", "--port", strconv.Itoa(cloned))
+	if got := e2e.Load(t, "copy").Ports.Game; got != cloned {
+		t.Errorf("複製先のポート = %d、期待は %d", got, cloned)
+	}
+	if got := e2e.Load(t, "s0").Ports.Game; got != f.PortMin {
+		t.Errorf("複製元のポートが %d に変わった", got)
+	}
+}
+
+func TestConcurrentCreateWithSamePort(t *testing.T) {
+	f := testutil.NewFleet(t)
+	var group sync.WaitGroup
+	var created atomic.Int32
+	for _, name := range []string{"a", "b", "c", "d"} {
+		group.Go(func() {
+			if f.Run("create", name, "--port", strconv.Itoa(f.PortMin+20)).Code == 0 {
+				created.Add(1)
+			}
+		})
+	}
+	group.Wait()
+	if names := e2e.EntryNames(t, sys.ServersDir()); created.Load() != 1 || len(names) != 1 {
+		t.Errorf("同じポートで %d 台が成功した: %v", created.Load(), names)
 	}
 }
 
