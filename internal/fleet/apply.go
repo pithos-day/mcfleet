@@ -114,7 +114,11 @@ func Apply(ctx context.Context, srv server.Server, preset string, desired server
 	if err := srv.SaveSettings(applied); err != nil {
 		return err
 	}
-	srv, err = srv.Update(ctx, func(record *server.Record) { record.Preset = preset })
+	srv, err = srv.Update(ctx, func(record *server.Record) {
+		record.Preset = preset
+		// ゲーム内で登録した人は残し、プリセットにいる人を次の起動の前に足す
+		record.PlayersPending = !applied.Server.Players.Empty()
+	})
 	if err != nil {
 		return err
 	}

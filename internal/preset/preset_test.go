@@ -59,7 +59,7 @@ func TestBuiltinPresets(t *testing.T) {
 	setup(t)
 	settings, logPreset := mustLoad(t, DefaultServer)
 	equal(t, "version", settings.Version, "latest")
-	equal(t, "white-list", settings.Properties["white-list"], Scalar{false})
+	equal(t, "Minecraft の既定に任せる項目", settings.Properties, map[string]Scalar{})
 	equal(t, "logPreset", logPreset, DefaultLog)
 	log, err := LoadLog(DefaultLog)
 	if err != nil {

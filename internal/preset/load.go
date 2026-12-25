@@ -154,12 +154,17 @@ func loadLayer(kind Kind, name string) (merged schema.Table, path string, err er
 
 // LoadServer はサーバー用プリセットを解決し、使うべきログ用プリセットの名前も返す。
 func LoadServer(name string, overrides schema.Table) (Server, string, error) {
-	settings := defaultServer()
 	layer, path, err := loadLayer(KindServer, name)
 	if err != nil {
-		return settings, "", err
+		return Server{}, "", err
 	}
-	layer = mergeLayers(layer, overrides)
+	return resolveServer(mergeLayers(layer, overrides), path)
+}
+
+// resolveServer は、合成が済んだ層に既定値を足す。
+func resolveServer(layer schema.Table, path string) (Server, string, error) {
+	settings := defaultServer()
+	layer = schema.Merge(layer, nil) // 呼び出し元の表を書き換えない
 	logPreset, ok := layer["log_preset"].(string)
 	if !ok {
 		logPreset = DefaultLog
@@ -240,4 +245,17 @@ func overrideValue(key, text string) any {
 		return value
 	}
 	return text // 日付など、プリセットでは使わない型
+}
+
+// Compose は、読み取った設定に上書きを重ねて検証し、プリセットとして書き出す TOML を返す。
+func Compose(layer, overrides schema.Table, source string) (string, error) {
+	layer, err := checkLayer(KindServer, layer, source)
+	if err != nil {
+		return "", err
+	}
+	layer = mergeLayers(layer, overrides)
+	if _, _, err := resolveServer(layer, source); err != nil {
+		return "", err
+	}
+	return ToTOML(layer)
 }

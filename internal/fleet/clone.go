@@ -28,7 +28,8 @@ func Clone(ctx context.Context, source server.Server, name string, cfg config.Co
 	}
 	// 初回コマンドを実行済みなら、その結果はワールドに入っているので、複製先では実行しない
 	record := server.Record{
-		Tags: slices.Clone(source.Tags), Seed: source.Seed, InitDone: source.InitDone,
+		Tags: slices.Clone(source.Tags), Seed: source.Seed,
+		InitDone: source.InitDone, PlayersPending: source.PlayersPending,
 		Preset: source.Preset, LogOverride: source.LogOverride, Overrides: source.Overrides,
 	}
 	return server.Install(ctx, name, cfg, record, settings, func(data string) error {

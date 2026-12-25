@@ -17,6 +17,7 @@ var presetCommands = []command{
 // inspection は、プリセット1枚を読んでみた結果。
 type inspection struct {
 	preset.Entry
+	Default     bool     `json:"default"` // create で --preset を省いたときに使うもの
 	OK          bool     `json:"ok"`
 	Description string   `json:"description"`
 	Error       string   `json:"error,omitempty"`
@@ -63,6 +64,10 @@ func setupPresetList(flags *flag.FlagSet) runFunc {
 		if err != nil {
 			return err
 		}
+		chosen, err := defaultPreset()
+		if err != nil {
+			return err
+		}
 		results := make([]inspection, len(entries))
 		rows := make([][]string, len(entries))
 		for i, entry := range entries {
@@ -74,13 +79,17 @@ func setupPresetList(flags *flag.FlagSet) runFunc {
 			if !result.OK {
 				description = "（誤りあり。preset validate で確認）"
 			}
+			mark := ""
+			if result.Default = entry.Kind == preset.KindServer && entry.Name == chosen; result.Default {
+				mark = "既定"
+			}
 			results[i] = result
-			rows[i] = []string{entry.Kind.Label(), entry.Name, place, description}
+			rows[i] = []string{entry.Kind.Label(), entry.Name, place, mark, description}
 		}
 		if *asJSON {
 			return printJSON(results)
 		}
-		printTable([]string{"種類", "名前", "場所", "説明"}, rows)
+		printTable([]string{"種類", "名前", "場所", "", "説明"}, rows)
 		return nil
 	}
 }

@@ -84,6 +84,7 @@ type Server struct {
 	World          World             `json:"world" toml:"world,omitempty"`
 	Properties     map[string]Scalar `json:"properties" toml:"properties"`
 	GameRules      map[string]Scalar `json:"gamerules" toml:"gamerules"`
+	Players        Players           `json:"players" toml:"players,omitempty"`
 	Init           Init              `json:"init" toml:"init"`
 }
 
@@ -106,6 +107,26 @@ type Restart struct {
 type World struct {
 	Seed string `json:"seed,omitempty" toml:"seed,omitempty"`
 	From string `json:"from,omitempty" toml:"from,omitempty"`
+}
+
+// Players は、サーバーに最初から登録しておくプレイヤー。
+type Players struct {
+	Whitelist []Player   `json:"whitelist,omitempty" toml:"whitelist,omitempty"`
+	Ops       []Operator `json:"ops,omitempty" toml:"ops,omitempty"`
+}
+
+func (p Players) Empty() bool { return len(p.Whitelist) == 0 && len(p.Ops) == 0 }
+
+type Player struct {
+	Name string `json:"name" toml:"name"`
+	UUID string `json:"uuid" toml:"uuid"`
+}
+
+type Operator struct {
+	Name                string `json:"name" toml:"name"`
+	UUID                string `json:"uuid" toml:"uuid"`
+	Level               int    `json:"level" toml:"level"`
+	BypassesPlayerLimit bool   `json:"bypasses_player_limit" toml:"bypasses_player_limit"`
 }
 
 type Init struct {
@@ -163,10 +184,9 @@ func defaultServer() Server {
 		StopTimeoutSec: 60,
 		Memory:         Memory{Min: "1G", Max: "3G"},
 		Restart:        Restart{Policy: RestartNo},
-		// 26.4 からホワイトリストは既定で有効。mcfleet はホワイトリストを管理しないので無効にする
-		Properties: map[string]Scalar{"white-list": {false}},
-		GameRules:  map[string]Scalar{},
-		Init:       Init{Commands: []string{}},
+		Properties:     map[string]Scalar{},
+		GameRules:      map[string]Scalar{},
+		Init:           Init{Commands: []string{}},
 	}
 }
 
@@ -196,6 +216,8 @@ var (
 	propertyPattern = regexp.MustCompile(`^[a-z0-9.-]+$`)
 	secretPattern   = regexp.MustCompile(`password|secret`)
 	gameRulePattern = regexp.MustCompile(`^([a-z0-9_.-]+:)?[a-z0-9_]+$`)
+	playerPattern   = regexp.MustCompile(`^\S{1,64}$`)
+	uuidPattern     = regexp.MustCompile(`^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$`)
 	metricPattern   = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]*$`)
 	heapPattern     = regexp.MustCompile(`^-Xm[sx]`)
 )
@@ -230,8 +252,9 @@ var serverShape = schema.Shape{
 		"max_retries": schema.Int(1, 100),
 	}),
 	"world":      schema.Sub(schema.Shape{"seed": seed, "from": worldPath}),
-	"properties": schema.Map(checkProperty, scalar),
+	"properties": schema.Map(CheckProperty, scalar),
 	"gamerules":  schema.Map(checkGameRule, gameRuleValue),
+	"players":    schema.Sub(schema.Shape{"whitelist": schema.List(player), "ops": schema.List(operator)}),
 	"init":       schema.Sub(schema.Shape{"commands": schema.List(command)}),
 }
 
@@ -290,7 +313,8 @@ func scalar(value any) (any, error) {
 	return nil, errors.New("文字列、数値、true / false のどれかで指定してください")
 }
 
-func checkProperty(key string) error {
+// CheckProperty は、プリセットに書ける server.properties の項目かどうかを確かめる。
+func CheckProperty(key string) error {
 	switch {
 	case managedProperties[key] || strings.HasPrefix(key, "rcon."):
 		return errors.New("mcfleet が管理する項目なので指定できません")
@@ -334,11 +358,38 @@ var metricShape = schema.Shape{
 }
 
 func metric(value any) (any, error) {
-	checked, err := schema.Sub(metricShape)(value)
+	return withRequired(metricShape, value, "name", "source", "keys", "agg")
+}
+
+var playerShape = schema.Shape{
+	"name": schema.Match(playerPattern, "プレイヤー名を指定してください"),
+	"uuid": schema.Match(uuidPattern, "069a79f4-44e9-4726-a5be-fca90e38aaf5 のような形式で指定してください"),
+}
+
+func player(value any) (any, error) { return withRequired(playerShape, value, "name", "uuid") }
+
+var operatorShape = schema.Shape{
+	"name":                  playerShape["name"],
+	"uuid":                  playerShape["uuid"],
+	"level":                 schema.Int(0, 4),
+	"bypasses_player_limit": schema.Bool,
+}
+
+func operator(value any) (any, error) {
+	checked, err := withRequired(operatorShape, value, "name", "uuid")
 	if err != nil {
 		return nil, err
 	}
-	for _, key := range []string{"name", "source", "keys", "agg"} {
+	// level がない ops.json の項目を、サーバーは最高の権限とみなす
+	return schema.Merge(schema.Table{"level": int64(4)}, checked.(schema.Table)), nil
+}
+
+func withRequired(shape schema.Shape, value any, required ...string) (any, error) {
+	checked, err := schema.Sub(shape)(value)
+	if err != nil {
+		return nil, err
+	}
+	for _, key := range required {
 		if _, ok := checked.(schema.Table)[key]; !ok {
 			return nil, schema.In(key, errors.New("必須の項目です"))
 		}

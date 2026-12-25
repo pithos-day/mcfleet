@@ -74,7 +74,7 @@ func TestCreateWritesSettings(t *testing.T) {
 	properties := e2e.ReadFile(t, filepath.Join(s.DataDir(), "server.properties"))
 	for _, want := range []string{
 		"server-ip=127.0.0.1", "server-port=" + strconv.Itoa(s.Ports.Game), "level-type=minecraft:flat",
-		"white-list=false", `motd=\u65e5\u672c\u8a9e`, "level-seed=" + s.Seed,
+		`motd=\u65e5\u672c\u8a9e`, "level-seed=" + s.Seed,
 	} {
 		if !strings.Contains(properties, want+"\n") {
 			t.Errorf("server.properties に %q がない:\n%s", want, properties)

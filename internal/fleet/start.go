@@ -59,7 +59,12 @@ func Start(ctx context.Context, name string, cfg config.Config, force bool, prog
 	if err != nil {
 		return StartResult{}, err
 	}
-	return StartResult{Already: already, RunID: run.ID, Port: srv.Ports.Game, Warnings: run.Warnings}, nil
+	result := StartResult{Already: already, RunID: run.ID, Port: srv.Ports.Game, Warnings: run.Warnings}
+	if closed, err := srv.NobodyCanJoin(); err == nil && closed {
+		result.Warnings = append(result.Warnings, fmt.Sprintf(
+			"ホワイトリストが有効で、誰も登録されていないので、参加できません。mcfleet exec %s -- whitelist add <プレイヤー名> で登録できます", name))
+	}
+	return result, nil
 }
 
 func waitReady(ctx context.Context, srv server.Server) error {

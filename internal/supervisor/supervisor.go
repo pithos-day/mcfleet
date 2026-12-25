@@ -143,6 +143,14 @@ func (s *supervisor) prepare() (server.Run, *exec.Cmd, error) {
 	if err := os.WriteFile(filepath.Join(srv.DataDir(), "eula.txt"), []byte("eula=true\n"), 0o644); err != nil {
 		return run, nil, err
 	}
+	if srv.PlayersPending {
+		if err := srv.RegisterPlayers(settings.Server.Players); err != nil {
+			return run, nil, err
+		}
+		if _, err := srv.Update(context.Background(), func(record *server.Record) { record.PlayersPending = false }); err != nil {
+			return run, nil, err
+		}
+	}
 	self, err := sys.IdentifyProcess(os.Getpid())
 	if err != nil {
 		return run, nil, err

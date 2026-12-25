@@ -94,7 +94,8 @@ func Create(ctx context.Context, spec Spec, cfg config.Config) (Server, error) {
 	world := spec.Settings.Server.World
 	record := Record{
 		Tags: spec.Tags, Seed: world.Seed,
-		Preset: spec.Preset, LogOverride: spec.LogOverride, Overrides: spec.Overrides,
+		PlayersPending: !spec.Settings.Server.Players.Empty(),
+		Preset:         spec.Preset, LogOverride: spec.LogOverride, Overrides: spec.Overrides,
 	}
 	if world.Seed == "" && world.From == "" {
 		record.Seed = randomSeed()

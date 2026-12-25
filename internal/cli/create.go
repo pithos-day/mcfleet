@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"flag"
@@ -9,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/pithos-day/mcfleet/internal/config"
 	"github.com/pithos-day/mcfleet/internal/mcversion"
 	"github.com/pithos-day/mcfleet/internal/preset"
 	"github.com/pithos-day/mcfleet/internal/server"
@@ -18,7 +20,7 @@ var createCommands = []command{
 	{
 		"create",
 		"<名前> [--count N | --seeds 1,2,3] [--preset P] [--log L] [--set キー=値]... [--tag T]... [--json]",
-		"サーバーを作る。--count と --seeds では、<名前>-1 のような名前で複数台を作る",
+		"サーバーを作る。--count と --seeds では、<名前>-1 のような名前で複数台を作る。--preset を省くと、preset default で選んだものを使う",
 		setupCreate,
 	},
 }
@@ -118,11 +120,17 @@ func resolveSettings(name, logOverride string, overrides []string) (server.Setti
 	return settings, err
 }
 
+// defaultPreset は、--preset を省いたときに使うプリセットの名前を返す。
+func defaultPreset() (string, error) {
+	cfg, err := config.Load()
+	return cmp.Or(cfg.DefaultPreset, preset.DefaultServer), err
+}
+
 func setupCreate(flags *flag.FlagSet) runFunc {
 	var options createOptions
 	flags.StringVar(&options.count, "count", "", "")
 	flags.StringVar(&options.seeds, "seeds", "", "")
-	flags.StringVar(&options.preset, "preset", preset.DefaultServer, "")
+	flags.StringVar(&options.preset, "preset", "", "")
 	flags.StringVar(&options.log, "log", "", "")
 	flags.Var(&options.set, "set", "")
 	flags.Var(&options.tags, "tag", "")
@@ -131,6 +139,11 @@ func setupCreate(flags *flag.FlagSet) runFunc {
 		name, err := one(args, "サーバー名")
 		if err != nil {
 			return err
+		}
+		if options.preset == "" {
+			if options.preset, err = defaultPreset(); err != nil {
+				return err
+			}
 		}
 		// ダウンロードなどの時間のかかる処理より先に、設定の誤りを見つける
 		specs, err := options.specs(name)

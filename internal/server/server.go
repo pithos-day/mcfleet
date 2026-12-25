@@ -25,8 +25,11 @@ type Record struct {
 	// Seed は実際に使われるシード値。既存のワールドから作ったときは、初回起動まで空。
 	Seed string `json:"seed"`
 	// InitDone は、初回コマンドを実行済みかどうか。
-	InitDone bool   `json:"initDone"`
-	Preset   string `json:"preset"`
+	InitDone bool `json:"initDone"`
+	// PlayersPending は、プリセットのプレイヤーを、次の起動の前に登録する必要があるかどうか。
+	PlayersPending bool `json:"playersPending,omitempty"`
+
+	Preset string `json:"preset"`
 	// LogOverride は作成時に --log で指定した名前。空なら、プリセットの log_preset に従う。
 	LogOverride string `json:"logOverride,omitempty"`
 	// Overrides は作成時に --set などで指定した「キー=値」。preset apply のときも優先する。

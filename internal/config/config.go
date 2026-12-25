@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"regexp"
+	"strconv"
 	"time"
 
 	"github.com/pithos-day/mcfleet/internal/schema"
@@ -14,7 +15,10 @@ import (
 )
 
 type Config struct {
-	EULA   bool   `json:"eula"`
+	EULA bool `json:"eula"`
+	// DefaultPreset は、create で --preset を省いたときに使うサーバー用プリセット。空なら組み込みの既定。
+	DefaultPreset string `json:"default_preset"`
+
 	Ports  Ports  `json:"ports"`
 	Java   Java   `json:"java"`
 	Start  Start  `json:"start"`
@@ -68,7 +72,8 @@ func size(value any) (any, error) {
 }
 
 var shape = schema.Shape{
-	"eula": schema.Bool,
+	"eula":           schema.Bool,
+	"default_preset": schema.String,
 	"ports": schema.Sub(schema.Shape{
 		"min":     schema.Int(1024, 65535),
 		"max":     schema.Int(1024, 65535),
@@ -113,6 +118,8 @@ func Load() (Config, error) {
 
 const template = `# mcfleet の設定。書いていない項目には既定値が使われる。
 
+# default_preset = "default"   # create で --preset を省いたときに使う（mcfleet preset default で変更）
+
 # [ports]
 # min = 25700
 # max = 25999
@@ -132,10 +139,18 @@ const template = `# mcfleet の設定。書いていない項目には既定値�
 # keep = 5             # サーバーごとに残す世代数
 `
 
-var eulaLine = regexp.MustCompile(`(?m)^[ \t]*eula[ \t]*=.*\n?`)
-
-// RecordEULA は EULA への同意を記録する。既存の内容とコメントは残す。
+// RecordEULA は EULA への同意を記録する。
 func RecordEULA(now time.Time) error {
+	return setTopLevel("eula", fmt.Sprintf("true  # %s に https://aka.ms/MinecraftEULA へ同意", now.Format(time.RFC3339)))
+}
+
+// SetDefaultPreset は、--preset を省いたときに使うプリセットを変える。
+func SetDefaultPreset(name string) error {
+	return setTopLevel("default_preset", strconv.Quote(name))
+}
+
+// setTopLevel は、最上位の項目を1つ書き換える。ほかの内容とコメントは残す。
+func setTopLevel(key, value string) error {
 	path := sys.ConfigFile()
 	text, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -146,7 +161,8 @@ func RecordEULA(now time.Time) error {
 	if err := os.MkdirAll(sys.ConfigDir(), 0o755); err != nil {
 		return err
 	}
-	// eula は最上位の項目なので、先頭に置けばどの表にも入らない
-	line := fmt.Sprintf("eula = true  # %s に https://aka.ms/MinecraftEULA へ同意\n", now.Format(time.RFC3339))
-	return sys.WriteFileAtomic(path, append([]byte(line), eulaLine.ReplaceAll(text, nil)...), 0o644)
+	old := regexp.MustCompile(`(?m)^[ \t]*` + regexp.QuoteMeta(key) + `[ \t]*=.*\n?`)
+	// 先頭に置けば、どの表にも入らない
+	line := key + " = " + value + "\n"
+	return sys.WriteFileAtomic(path, append([]byte(line), old.ReplaceAll(text, nil)...), 0o644)
 }

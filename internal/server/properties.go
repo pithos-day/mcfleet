@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf16"
+	"unicode/utf8"
 
 	"github.com/pithos-day/mcfleet/internal/preset"
 	"github.com/pithos-day/mcfleet/internal/sys"
@@ -90,4 +91,51 @@ func WriteProperties(record Record, settings preset.Server, data string, remove 
 		"management-server-enabled": "false",
 	})
 	return updateProperties(filepath.Join(data, "server.properties"), values, remove)
+}
+
+// ReadProperties は、サーバーが書いた server.properties を読む。
+// サーバーは1項目を1行に書くので、行の継続には対応しない。
+func ReadProperties(path string) (map[string]string, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	properties := map[string]string{}
+	for line := range strings.Lines(string(data)) {
+		line = strings.TrimLeft(strings.TrimRight(line, "\r\n"), " \t\f")
+		if match := propertyKey.FindStringSubmatch(line); match != nil {
+			value := strings.TrimLeft(line[len(match[0]):], " \t\f")
+			if value != "" && (value[0] == '=' || value[0] == ':') {
+				value = strings.TrimLeft(value[1:], " \t\f")
+			}
+			properties[match[1]] = unescapeProperty(value)
+		}
+	}
+	return properties, nil
+}
+
+func unescapeProperty(text string) string {
+	var units []uint16
+	for i := 0; i < len(text); {
+		if text[i] == '\\' && i+1 < len(text) {
+			next := text[i+1]
+			i += 2
+			if next == 'u' && i+4 <= len(text) {
+				if code, err := strconv.ParseUint(text[i:i+4], 16, 16); err == nil {
+					units = append(units, uint16(code))
+					i += 4
+					continue
+				}
+			}
+			if at := strings.IndexByte("ntrf", next); at >= 0 {
+				next = "\n\t\r\f"[at]
+			}
+			units = append(units, uint16(next))
+			continue
+		}
+		r, size := utf8.DecodeRuneInString(text[i:])
+		units = utf16.AppendRune(units, r)
+		i += size
+	}
+	return string(utf16.Decode(units))
 }
