@@ -151,7 +151,8 @@ func WithRegistry(ctx context.Context, action func() error) error {
 	return sys.WithLock(ctx, "registry", action)
 }
 
-func assertUnused(name string) error {
+// CheckUnused は、同じ名前のサーバーがまだないことを確かめる。
+func CheckUnused(name string) error {
 	if sys.Exists(Dir(name)) {
 		return fmt.Errorf(`サーバー "%s" は既にあります`, name)
 	}

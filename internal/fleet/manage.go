@@ -37,8 +37,8 @@ func Rename(ctx context.Context, srv server.Server, name string, progress Progre
 	}
 	return withStopped(ctx, srv, progress, func() error {
 		return server.WithRegistry(ctx, func() error {
-			if sys.Exists(server.Dir(name)) {
-				return fmt.Errorf(`サーバー "%s" は既にあります`, name)
+			if err := server.CheckUnused(name); err != nil {
+				return err
 			}
 			if err := moveBackups(srv.Name, name); err != nil {
 				return err

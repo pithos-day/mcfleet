@@ -40,7 +40,7 @@ func Install(
 	if err := CheckName(name); err != nil {
 		return server, err
 	}
-	if err := assertUnused(name); err != nil {
+	if err := CheckUnused(name); err != nil {
 		return server, err
 	}
 	record.Schema = 1
@@ -64,7 +64,7 @@ func Install(
 		return server, err
 	}
 	err := WithRegistry(ctx, func() error {
-		if err := assertUnused(name); err != nil {
+		if err := CheckUnused(name); err != nil {
 			return err
 		}
 		others, err := LoadAll()
