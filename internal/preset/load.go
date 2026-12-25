@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/pithos-day/mcfleet/internal/mcversion"
 	"github.com/pithos-day/mcfleet/internal/schema"
 	"github.com/pithos-day/mcfleet/internal/sys"
 	"github.com/pithos-day/mcfleet/presets"
@@ -176,7 +177,7 @@ func resolveServer(layer schema.Table, path string) (Server, string, error) {
 	if settings.HeapMin() > settings.HeapMax() {
 		return settings, "", fmt.Errorf("%s: memory: min（%s）は max（%s）以下で指定してください", path, settings.Memory.Min, settings.Memory.Max)
 	}
-	if settings.Loader != LoaderPaper && (settings.Build != 0 || len(settings.Plugins) > 0) {
+	if settings.Loader != mcversion.Paper && (settings.Build != 0 || len(settings.Plugins) > 0) {
 		return settings, "", fmt.Errorf(`%s: loader: build と plugins は、loader が "paper" のときだけ使えます`, path)
 	}
 	jars := map[string]string{}

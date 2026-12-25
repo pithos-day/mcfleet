@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/pithos-day/mcfleet/internal/mcversion"
 	"github.com/pithos-day/mcfleet/internal/preset"
 	"github.com/pithos-day/mcfleet/internal/schema"
 	"github.com/pithos-day/mcfleet/internal/server"
@@ -155,7 +156,7 @@ var paperConfigs = []string{"config", "bukkit.yml", "spigot.yml", "commands.yml"
 
 // readPaper は、Paper だけが持つ設定を layer に足す。
 func readPaper(dir string, layer schema.Table, note func(string, ...any)) {
-	layer["loader"] = preset.LoaderPaper
+	layer["loader"] = mcversion.Paper
 	var history struct{ CurrentVersion string }
 	for _, path := range []string{".paper/version_history.json", "version_history.json"} {
 		if sys.ReadJSON(filepath.Join(dir, path), &history) == nil {

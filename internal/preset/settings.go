@@ -14,6 +14,7 @@ import (
 
 	"github.com/BurntSushi/toml"
 
+	"github.com/pithos-day/mcfleet/internal/mcversion"
 	"github.com/pithos-day/mcfleet/internal/schema"
 	"github.com/pithos-day/mcfleet/internal/sys"
 )
@@ -112,11 +113,6 @@ type Memory struct {
 }
 
 const (
-	LoaderVanilla = "vanilla"
-	LoaderPaper   = "paper"
-)
-
-const (
 	RestartNo        = "no"
 	RestartOnFailure = "on-failure"
 )
@@ -159,7 +155,7 @@ type Init struct {
 func defaultServer() Server {
 	return Server{
 		Version:        "latest",
-		Loader:         LoaderVanilla,
+		Loader:         mcversion.Vanilla,
 		JavaArgs:       []string{},
 		StopTimeoutSec: 60,
 		Memory:         Memory{Min: "1G", Max: "3G"},
@@ -200,7 +196,7 @@ var serverShape = schema.Shape{
 	"extends":     presetName,
 	"log_preset":  presetName,
 	"version":     schema.Match(versionPattern, `"26.4.1" のような版の名前で指定してください`),
-	"loader":      schema.OneOf(LoaderVanilla, LoaderPaper),
+	"loader":      schema.OneOf(mcversion.Vanilla, mcversion.Paper),
 	"build":       build,
 	"plugins":     schema.List(pluginPath),
 	"files":       schema.Map(checkFileTarget, sourcePath),

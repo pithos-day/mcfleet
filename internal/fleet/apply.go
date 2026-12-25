@@ -6,7 +6,7 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/pithos-day/mcfleet/internal/preset"
+	"github.com/pithos-day/mcfleet/internal/mcversion"
 	"github.com/pithos-day/mcfleet/internal/server"
 )
 
@@ -39,7 +39,7 @@ func settle(srv server.Server, current, desired server.Settings) server.Settings
 	}
 	desired.Server.Version = current.Server.Version
 	desired.Server.Loader = current.Server.Loader
-	if current.Server.Loader != preset.LoaderPaper {
+	if current.Server.Loader != mcversion.Paper {
 		desired.Server.Plugins = nil
 	}
 	desired.Server.World = current.Server.World
