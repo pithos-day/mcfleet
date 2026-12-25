@@ -141,16 +141,16 @@ func setupPresetSave(flags *flag.FlagSet) runFunc {
 	}
 }
 
-// comparison は、preset diff と apply に共通の、差分を求めた結果。
-type comparison struct {
+// presetDiff は、preset diff と apply に共通の、差分を求めた結果。
+type presetDiff struct {
 	srv     server.Server
 	preset  string
 	desired server.Settings
 	changes []fleet.Change
 }
 
-func compare(args []string) (comparison, error) {
-	var c comparison
+func diffPreset(args []string) (presetDiff, error) {
+	var c presetDiff
 	if len(args) != 1 && len(args) != 2 {
 		return c, usagef("サーバー名を1つ指定してください")
 	}
@@ -174,7 +174,7 @@ func compare(args []string) (comparison, error) {
 	return c, err
 }
 
-func (c comparison) print() {
+func (c presetDiff) print() {
 	if len(c.changes) == 0 {
 		fmt.Printf("%s の設定は、プリセット %s と同じです\n", c.srv.Name, c.preset)
 		return
@@ -199,7 +199,7 @@ func (c comparison) print() {
 func setupPresetDiff(flags *flag.FlagSet) runFunc {
 	asJSON := flags.Bool("json", false, "")
 	return func(_ context.Context, args []string) error {
-		c, err := compare(args)
+		c, err := diffPreset(args)
 		if err != nil {
 			return err
 		}
@@ -215,7 +215,7 @@ func setupPresetApply(flags *flag.FlagSet) runFunc {
 	yes := flags.Bool("yes", false, "")
 	asJSON := flags.Bool("json", false, "")
 	return func(ctx context.Context, args []string) error {
-		c, err := compare(args)
+		c, err := diffPreset(args)
 		if err != nil {
 			return err
 		}

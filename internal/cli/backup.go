@@ -61,7 +61,7 @@ func setupBackupCreate(flags *flag.FlagSet) runFunc {
 			backup, err := fleet.CreateBackup(ctx, srv, cfg, progress)
 			return summarize(backup), err
 		})
-		return report(outcomes, *asJSON, func(name string, backup backupJSON) string {
+		return reportOutcomes(outcomes, *asJSON, func(name string, backup backupJSON) string {
 			return fmt.Sprintf("%s: %s（%s）", name, backup.ID, sys.FormatBytes(backup.Size))
 		})
 	}
@@ -204,7 +204,7 @@ func setupClone(flags *flag.FlagSet) runFunc {
 			settings, err := created.Settings()
 			return newCreateResult(created, settings), err
 		})
-		return report(outcomes, *asJSON, func(name string, result createResult) string {
+		return reportOutcomes(outcomes, *asJSON, func(name string, result createResult) string {
 			return fmt.Sprintf("%s: %s を複製しました（ポート %d）", name, source.Name, result.Ports.Game)
 		})
 	}

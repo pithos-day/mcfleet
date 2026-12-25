@@ -190,7 +190,7 @@ func setupCreate(flags *flag.FlagSet) runFunc {
 			created, err := server.Create(ctx, byName[name], cfg)
 			return newCreateResult(created, byName[name].Settings), err
 		})
-		return report(outcomes, *asJSON, func(name string, result createResult) string {
+		return reportOutcomes(outcomes, *asJSON, func(name string, result createResult) string {
 			seed := result.Seed
 			if seed == "" {
 				seed = "既存のワールドに従う"

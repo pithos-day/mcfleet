@@ -549,7 +549,7 @@ func setupPrune(flags *flag.FlagSet) runFunc {
 			}
 			return len(plans[name]), fleet.RemoveRuns(ctx, srv, plans[name], progress)
 		})
-		return report(outcomes, false, func(name string, count int) string {
+		return reportOutcomes(outcomes, false, func(name string, count int) string {
 			return fmt.Sprintf("%s: %d 件を削除しました", name, count)
 		})
 	}

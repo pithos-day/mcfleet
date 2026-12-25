@@ -103,7 +103,7 @@ func CreateBackup(ctx context.Context, srv server.Server, cfg config.Config, pro
 		}
 		return Backup{}, err
 	}
-	return backup, prune(srv, backup, cfg.Backup.Keep, "")
+	return backup, pruneBackups(srv, backup, cfg.Backup.Keep, "")
 }
 
 // withQuietWorld は、ワールドのファイルが変わらない状態にして action を行う。
@@ -183,9 +183,9 @@ func copyToBackup(ctx context.Context, srv server.Server, kind BackupKind, live 
 	return backup, nil
 }
 
-// prune は、新しいバックアップが成功した後に、同じ種類の古いものから消して世代数を守る。
+// pruneBackups は、新しいバックアップが成功した後に、同じ種類の古いものから消して世代数を守る。
 // 同じ名前の、削除した別のサーバーのバックアップと、protect は消さない。
-func prune(srv server.Server, latest Backup, keep int, protect string) error {
+func pruneBackups(srv server.Server, latest Backup, keep int, protect string) error {
 	backups, err := Backups(srv.Name)
 	if err != nil {
 		return err
@@ -253,7 +253,7 @@ func Restore(
 				return fmt.Errorf("今のワールドを退避できないので、復元を中止しました: %w", err)
 			}
 			result.Saved = saved.ID
-			if err := prune(srv, saved, cfg.Backup.Keep, backup.ID); err != nil {
+			if err := pruneBackups(srv, saved, cfg.Backup.Keep, backup.ID); err != nil {
 				return err
 			}
 		}

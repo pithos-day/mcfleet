@@ -53,7 +53,7 @@ func setupStart(flags *flag.FlagSet) runFunc {
 		outcomes := runBatch(names, cfg.Start.Concurrency, func(name string) (fleet.StartResult, error) {
 			return start(ctx, name, cfg, *force)
 		})
-		return report(outcomes, *asJSON, describeStart)
+		return reportOutcomes(outcomes, *asJSON, describeStart)
 	}
 }
 
@@ -68,7 +68,7 @@ func setupStop(flags *flag.FlagSet) runFunc {
 		outcomes := runBatch(names, parallel, func(name string) (fleet.StopResult, error) {
 			return fleet.Stop(ctx, name, progress)
 		})
-		return report(outcomes, *asJSON, func(name string, result fleet.StopResult) string {
+		return reportOutcomes(outcomes, *asJSON, func(name string, result fleet.StopResult) string {
 			if result.Already {
 				return name + ": 既に止まっています"
 			}
@@ -96,7 +96,7 @@ func setupRestart(flags *flag.FlagSet) runFunc {
 			}
 			return start(ctx, name, cfg, *force)
 		})
-		return report(outcomes, *asJSON, describeStart)
+		return reportOutcomes(outcomes, *asJSON, describeStart)
 	}
 }
 

@@ -49,7 +49,7 @@ func setupExec(flags *flag.FlagSet) runFunc {
 			}
 			return execResult{reply}, err
 		})
-		return report(outcomes, *asJSON, func(name string, result execResult) string {
+		return reportOutcomes(outcomes, *asJSON, func(name string, result execResult) string {
 			reply := rcon.StripColors(result.Reply)
 			if len(names) == 1 {
 				return reply
@@ -104,7 +104,7 @@ func setupTag(add bool) func(*flag.FlagSet) runFunc {
 					}
 				})
 			})
-			return report(outcomes, false, func(name string, srv server.Server) string {
+			return reportOutcomes(outcomes, false, func(name string, srv server.Server) string {
 				return fmt.Sprintf("%s: %s", name, strings.Join(srv.Tags, "、"))
 			})
 		}
@@ -131,6 +131,6 @@ func setupRemove(flags *flag.FlagSet) runFunc {
 			}
 			return struct{}{}, fleet.Remove(ctx, srv, progress)
 		})
-		return report(outcomes, *asJSON, func(name string, _ struct{}) string { return name + ": 削除しました" })
+		return reportOutcomes(outcomes, *asJSON, func(name string, _ struct{}) string { return name + ": 削除しました" })
 	}
 }

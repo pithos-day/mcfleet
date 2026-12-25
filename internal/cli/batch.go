@@ -52,8 +52,8 @@ func runBatch[T any](names []string, concurrency int, action func(name string) (
 	return outcomes
 }
 
-// report は結果を表示し、1台でも失敗していれば errFailed を返す。
-func report[T any](outcomes []outcome[T], asJSON bool, describe func(name string, result T) string) error {
+// reportOutcomes は結果を表示し、1台でも失敗していれば errFailed を返す。
+func reportOutcomes[T any](outcomes []outcome[T], asJSON bool, describe func(name string, result T) string) error {
 	var failed []string
 	for _, o := range outcomes {
 		if o.Err != nil {
