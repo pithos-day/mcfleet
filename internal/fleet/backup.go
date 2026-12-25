@@ -208,11 +208,7 @@ func pruneBackups(srv server.Server, latest Backup, keep int, protect string) er
 }
 
 func RemoveBackup(backup Backup) error {
-	doomed := sys.TempSibling(backup.Dir())
-	if err := os.Rename(backup.Dir(), doomed); err != nil {
-		return err
-	}
-	if err := os.RemoveAll(doomed); err != nil {
+	if err := sys.RemoveDir(backup.Dir()); err != nil {
 		return err
 	}
 	os.Remove(filepath.Dir(backup.Dir())) // 空になったときだけ消える

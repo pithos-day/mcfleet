@@ -65,6 +65,15 @@ func Exists(path string) bool {
 	return err == nil
 }
 
+// RemoveDir は、先に一時的な名前へ変えてから消す。途中で落ちても、中身の欠けたフォルダが元の名前で残らない。
+func RemoveDir(path string) error {
+	doomed := TempSibling(path)
+	if err := os.Rename(path, doomed); err != nil {
+		return err
+	}
+	return os.RemoveAll(doomed)
+}
+
 // ListDirs は直下のフォルダ名を名前順に返す。隠しフォルダ（一時フォルダを含む）は除く。
 func ListDirs(path string) ([]string, error) {
 	entries, err := os.ReadDir(path)

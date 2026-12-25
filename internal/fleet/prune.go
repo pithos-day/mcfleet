@@ -3,7 +3,6 @@ package fleet
 import (
 	"context"
 	"fmt"
-	"os"
 	"slices"
 
 	"github.com/pithos-day/mcfleet/internal/server"
@@ -48,12 +47,7 @@ func RemoveRuns(ctx context.Context, srv server.Server, ids []string, progress P
 		if run, err := srv.LoadRun(id); err == nil && run.ProcessAlive() || id == current[len(current)-1] {
 			return fmt.Errorf("起動回 %s は使用中か、最後の起動回なので消せません", id)
 		}
-		// 途中で落ちても、壊れた起動回として見えないようにする
-		doomed := sys.TempSibling(srv.RunDir(id))
-		if err := os.Rename(srv.RunDir(id), doomed); err != nil {
-			return err
-		}
-		if err := os.RemoveAll(doomed); err != nil {
+		if err := sys.RemoveDir(srv.RunDir(id)); err != nil {
 			return err
 		}
 	}

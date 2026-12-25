@@ -51,12 +51,7 @@ func Rename(ctx context.Context, srv server.Server, name string, progress Progre
 // Remove はサーバーを削除する。バックアップは残す。
 func Remove(ctx context.Context, srv server.Server, progress Progress) error {
 	return withStopped(ctx, srv, progress, func() error {
-		// 消している途中のフォルダがサーバーとして見えないよう、先に名前を変える
-		doomed := sys.TempSibling(srv.Dir())
-		if err := os.Rename(srv.Dir(), doomed); err != nil {
-			return err
-		}
-		if err := os.RemoveAll(doomed); err != nil {
+		if err := sys.RemoveDir(srv.Dir()); err != nil {
 			return err
 		}
 		if err := os.Remove(socketPath(srv)); err != nil && !errors.Is(err, os.ErrNotExist) {
