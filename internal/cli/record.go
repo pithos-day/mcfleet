@@ -215,7 +215,7 @@ func setupPlayers(flags *flag.FlagSet) runFunc {
 				}
 			}
 		}
-		reported, err := index.Report(ctx, runs, record.CollectMetrics(nil, nil).Only("deaths"), record.ByPlayer)
+		reported, err := index.Report(ctx, runs, record.CollectMetrics(nil, nil).Only(preset.MetricDeaths), record.ByPlayer)
 		if err != nil {
 			return err
 		}
@@ -233,7 +233,8 @@ func setupPlayers(flags *flag.FlagSet) runFunc {
 		for _, row := range reported {
 			e := entry{
 				UUID: row.Key, Name: players[row.Key].Name, LastJoin: lastJoin[row.Key], Joins: joins[row.Key], Runs: row.Runs,
-				PlayTicks: optional(row.Cells["play_time"].Value(preset.AggSum)), Deaths: optional(row.Cells["deaths"].Value(preset.AggCount)),
+				PlayTicks: optional(row.Cells[preset.MetricPlayTime].Value(preset.AggSum)),
+				Deaths:    optional(row.Cells[preset.MetricDeaths].Value(preset.AggCount)),
 			}
 			entries = append(entries, e)
 			rows = append(rows, []string{
@@ -470,7 +471,7 @@ func compact(value any) string {
 
 // tableMetrics は、--metric を省いたときに、独自の項目と一緒に表へ出す組み込みの項目。
 var tableMetrics = []string{
-	"play_time", "deaths", "blocks_broken", "blocks_placed", "crafted", "mob_kills", "distance", "damage_taken", "advancements",
+	preset.MetricPlayTime, preset.MetricDeaths, "blocks_broken", "blocks_placed", "crafted", "mob_kills", "distance", "damage_taken", "advancements",
 }
 
 // metricOptions は、report と compare に共通のオプション。

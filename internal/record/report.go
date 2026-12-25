@@ -25,7 +25,7 @@ type MetricSet struct {
 
 // Only は、計算する項目を絞る。1時間あたりの値に要るプレイ時間は、いつも残す。
 func (s MetricSet) Only(names ...string) MetricSet {
-	s.only = append([]string{"play_time"}, names...)
+	s.only = append([]string{preset.MetricPlayTime}, names...)
 	return s
 }
 
@@ -144,10 +144,10 @@ const ticksPerHour = 20 * 60 * 60
 // 平均などの、時間に比例しない値と、プレイ時間そのものは、直さずに返す。
 func PerHour(cells map[string]Cell, metric preset.Metric) (float64, bool) {
 	value, ok := cells[metric.Name].Value(metric.Agg)
-	if !ok || !Accumulates(metric) || metric.Name == "play_time" {
+	if !ok || !Accumulates(metric) || metric.Name == preset.MetricPlayTime {
 		return value, ok
 	}
-	ticks, ok := cells["play_time"].Value(preset.AggSum)
+	ticks, ok := cells[preset.MetricPlayTime].Value(preset.AggSum)
 	if !ok || ticks <= 0 {
 		return 0, false
 	}

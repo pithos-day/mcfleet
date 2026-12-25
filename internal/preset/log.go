@@ -82,10 +82,16 @@ const (
 	UnitCentimeters = "cm"
 )
 
+// 名前を指して使う、組み込みの集計項目。
+const (
+	MetricPlayTime = "play_time" // 1時間あたりの値の計算にも使う
+	MetricDeaths   = "deaths"
+)
+
 // BuiltinMetrics は、いつも使える集計項目。表示する順に並べる。
 var BuiltinMetrics = []Metric{
-	{Name: "play_time", Label: "プレイ時間", Source: SourceTotals, Field: "playTicks", Agg: AggSum, Unit: UnitTicks},
-	{Name: "deaths", Label: "死亡", Source: SourceEvents, Type: "death", Agg: AggCount},
+	{Name: MetricPlayTime, Label: "プレイ時間", Source: SourceTotals, Field: "playTicks", Agg: AggSum, Unit: UnitTicks},
+	{Name: MetricDeaths, Label: "死亡", Source: SourceEvents, Type: "death", Agg: AggCount},
 	{Name: "blocks_broken", Label: "採掘", Source: SourceEvents, Type: "block_break", Agg: AggCount},
 	{Name: "blocks_placed", Label: "設置", Source: SourceEvents, Type: "block_place", Agg: AggCount},
 	// かまどの取り出しと取引も craft として記録されるので、作成だけを数える
