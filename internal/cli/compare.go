@@ -307,11 +307,7 @@ func setupExport(flags *flag.FlagSet) runFunc {
 		if *format != "csv" && *format != "json" {
 			return usagef("--format には csv か json を指定してください")
 		}
-		names, err := selected.names(args)
-		if err != nil {
-			return err
-		}
-		ids, err := serverIDs(names)
+		ids, err := targetIDs(selected, args)
 		if err != nil {
 			return err
 		}
@@ -319,15 +315,11 @@ func setupExport(flags *flag.FlagSet) runFunc {
 		if filter.Period, err = when.parse(); err != nil {
 			return err
 		}
-		index, err := record.Open(ctx, progress)
+		index, runs, err := openRuns(ctx, record.Filter{ServerIDs: ids})
 		if err != nil {
 			return err
 		}
 		defer index.Close()
-		runs, err := index.Runs(ctx, record.Filter{ServerIDs: ids})
-		if err != nil {
-			return err
-		}
 		out := io.Writer(os.Stdout)
 		if *output != "" {
 			// 既にあるファイルを、確認なしに上書きしない

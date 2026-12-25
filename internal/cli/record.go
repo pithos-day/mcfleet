@@ -84,16 +84,35 @@ func serverIDs(names []string) ([]string, error) {
 	return ids, nil
 }
 
-// optionalTarget は、対象の指定があればその ID を、なければ nil（全部）を返す。
-func optionalTarget(selected *target, args []string) ([]string, error) {
-	if len(args) == 0 && selected.tag == "" && !selected.all {
-		return nil, nil
-	}
+// targetIDs は、対象のサーバーの ID を返す。
+func targetIDs(selected *target, args []string) ([]string, error) {
 	names, err := selected.names(args)
 	if err != nil {
 		return nil, err
 	}
 	return serverIDs(names)
+}
+
+// optionalTargetIDs は、対象の指定がなければ nil（全部）を返す。
+func optionalTargetIDs(selected *target, args []string) ([]string, error) {
+	if len(args) == 0 && selected.tag == "" && !selected.all {
+		return nil, nil
+	}
+	return targetIDs(selected, args)
+}
+
+// openRuns は、記録を取り込んでから、条件に合う起動回を返す。エラーがなければ、使い終わったら index を Close すること。
+func openRuns(ctx context.Context, filter record.Filter) (*record.Index, []record.Run, error) {
+	index, err := record.Open(ctx, progress)
+	if err != nil {
+		return nil, nil, err
+	}
+	runs, err := index.Runs(ctx, filter)
+	if err != nil {
+		index.Close()
+		return nil, nil, err
+	}
+	return index, runs, nil
 }
 
 func runResult(run record.Run) string {
@@ -111,7 +130,7 @@ func setupRuns(flags *flag.FlagSet) runFunc {
 	when := periodFlags(flags)
 	asJSON := flags.Bool("json", false, "")
 	return func(ctx context.Context, args []string) error {
-		ids, err := optionalTarget(selected, args)
+		ids, err := optionalTargetIDs(selected, args)
 		if err != nil {
 			return err
 		}
@@ -119,15 +138,11 @@ func setupRuns(flags *flag.FlagSet) runFunc {
 		if err != nil {
 			return err
 		}
-		index, err := record.Open(ctx, progress)
+		index, runs, err := openRuns(ctx, record.Filter{ServerIDs: ids, Period: within})
 		if err != nil {
 			return err
 		}
 		defer index.Close()
-		runs, err := index.Runs(ctx, record.Filter{ServerIDs: ids, Period: within})
-		if err != nil {
-			return err
-		}
 		type entry struct {
 			Server    string           `json:"server"`
 			ID        string           `json:"id"`
@@ -184,19 +199,15 @@ func setupPlayers(flags *flag.FlagSet) runFunc {
 	selected := targetFlags(flags)
 	asJSON := flags.Bool("json", false, "")
 	return func(ctx context.Context, args []string) error {
-		ids, err := optionalTarget(selected, args)
+		ids, err := optionalTargetIDs(selected, args)
 		if err != nil {
 			return err
 		}
-		index, err := record.Open(ctx, progress)
+		index, runs, err := openRuns(ctx, record.Filter{ServerIDs: ids})
 		if err != nil {
 			return err
 		}
 		defer index.Close()
-		runs, err := index.Runs(ctx, record.Filter{ServerIDs: ids})
-		if err != nil {
-			return err
-		}
 		players, err := index.Players(ctx)
 		if err != nil {
 			return err
@@ -341,15 +352,11 @@ type eventView struct {
 }
 
 func (v *eventView) show(ctx context.Context) error {
-	index, err := record.Open(ctx, progress)
+	index, runs, err := openRuns(ctx, record.Filter{ServerIDs: v.serverIDs})
 	if err != nil {
 		return err
 	}
 	defer index.Close() // -f の間も、ほかの mcfleet が集計できるようにする
-	runs, err := index.Runs(ctx, record.Filter{ServerIDs: v.serverIDs})
-	if err != nil {
-		return err
-	}
 	if v.runID != "" {
 		runs = slices.DeleteFunc(runs, func(run record.Run) bool { return run.ID != v.runID })
 		if len(runs) == 0 {
@@ -554,11 +561,7 @@ func setupReport(flags *flag.FlagSet) runFunc {
 		if !slices.Contains([]string{record.ByPlayer, record.ByServer, record.ByRun}, *by) {
 			return usagef("--by には player、server、run のどれかを指定してください")
 		}
-		names, err := selected.names(args)
-		if err != nil {
-			return err
-		}
-		ids, err := serverIDs(names)
+		ids, err := targetIDs(selected, args)
 		if err != nil {
 			return err
 		}
@@ -566,15 +569,11 @@ func setupReport(flags *flag.FlagSet) runFunc {
 		if err != nil {
 			return err
 		}
-		index, err := record.Open(ctx, progress)
+		index, runs, err := openRuns(ctx, record.Filter{ServerIDs: ids, Period: within})
 		if err != nil {
 			return err
 		}
 		defer index.Close()
-		runs, err := index.Runs(ctx, record.Filter{ServerIDs: ids, Period: within})
-		if err != nil {
-			return err
-		}
 		set, columns, err := options.collect(runs)
 		if err != nil {
 			return err
