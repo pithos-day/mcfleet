@@ -6,7 +6,7 @@
 
 ## インストール
 
-必要なもの: Go 1.27.4 以上、サーバーの版に合う Java（26.4.1 なら Java 25 以上。`~/.jdks` と `/usr/lib/jvm` から探す）。
+必要なもの: Go 1.27.5 以上、サーバーの版に合う Java（26.4.1 なら Java 25 以上。`~/.jdks` と `/usr/lib/jvm` から探す）。
 
 ```sh
 git clone https://github.com/pithos-day/mcfleet
