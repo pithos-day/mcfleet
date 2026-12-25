@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"slices"
@@ -23,8 +24,8 @@ func targetFlags(flags *flag.FlagSet) *target {
 	return &t
 }
 
-// names は対象のサーバー名を返す。1台もなければエラーにする。
-func (t *target) names(args []string) ([]string, error) {
+// check は、対象の指定が1種類だけかを確かめる。
+func (t *target) check(args []string) error {
 	kinds := 0
 	for _, given := range []bool{len(args) > 0, t.tag != "", t.all} {
 		if given {
@@ -32,7 +33,15 @@ func (t *target) names(args []string) ([]string, error) {
 		}
 	}
 	if kinds != 1 {
-		return nil, usagef("対象は、サーバー名、--tag、--all のどれか1つで指定してください")
+		return usagef("対象は、サーバー名、--tag、--all のどれか1つで指定してください")
+	}
+	return nil
+}
+
+// names は対象のサーバー名を返す。1台もなければエラーにする。
+func (t *target) names(args []string) ([]string, error) {
+	if err := t.check(args); err != nil {
+		return nil, err
 	}
 	if len(args) > 0 {
 		var names []string
@@ -51,10 +60,7 @@ func (t *target) names(args []string) ([]string, error) {
 		return nil, err
 	}
 	if len(servers) == 0 {
-		if t.tag != "" {
-			return nil, fmt.Errorf(`タグ "%s" の付いたサーバーはありません`, t.tag)
-		}
-		return nil, fmt.Errorf("サーバーがありません")
+		return nil, noServers(t.tag)
 	}
 	names := make([]string, len(servers))
 	for i, srv := range servers {
@@ -63,13 +69,25 @@ func (t *target) names(args []string) ([]string, error) {
 	return names, nil
 }
 
+// noServers は、タグの付いたサーバーがないときのエラー。tag が空なら、サーバーが1台もないとき。
+func noServers(tag string) error {
+	if tag != "" {
+		return fmt.Errorf(`タグ "%s" の付いたサーバーはありません`, tag)
+	}
+	return errors.New("サーバーがありません")
+}
+
 // withTag は、タグの付いたサーバーを返す。tag が空なら全部。
 func withTag(tag string) ([]server.Server, error) {
 	servers, err := server.LoadAll()
 	if err != nil {
 		return nil, err
 	}
+	return filterTag(servers, tag), nil
+}
+
+func filterTag(servers []server.Server, tag string) []server.Server {
 	return slices.DeleteFunc(servers, func(srv server.Server) bool {
 		return tag != "" && !slices.Contains(srv.Tags, tag)
-	}), nil
+	})
 }

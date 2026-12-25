@@ -154,7 +154,7 @@ func (x *Index) create(ctx context.Context) error {
 
 // sync は、サーバーと起動回の増減を反映し、記録の続きを取り込む。
 func (x *Index) sync(ctx context.Context, progress func(string, ...any)) error {
-	servers, err := server.LoadAll()
+	servers, err := server.LoadRecorded()
 	if err != nil {
 		return err
 	}

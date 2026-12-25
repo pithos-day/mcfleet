@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `remove --keep-records` で、起動回の記録を残してサーバーを削除できる。残した記録は、`report` や `compare` などで、削除する前と同じ名前とタグで使える。
+
 ### Fixed
 
 - GitHub の tarball や zip からビルドしたときも、`mcfleet --version` で版を表示する。

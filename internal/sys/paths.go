@@ -35,6 +35,9 @@ func BundlerDir() string { return filepath.Join(DataDir(), "bundler") }
 func ServersDir() string { return filepath.Join(DataDir(), "servers") }
 func BackupsDir() string { return filepath.Join(DataDir(), "backups") }
 
+// ArchivesDir は、削除したサーバーの記録を置くフォルダを返す。
+func ArchivesDir() string { return filepath.Join(DataDir(), "archives") }
+
 func locksDir() string { return filepath.Join(DataDir(), ".locks") }
 
 // RuntimeDir はソケットを置くフォルダを返す。

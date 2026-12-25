@@ -2,6 +2,7 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"path/filepath"
@@ -52,10 +53,11 @@ func (s Settings) Target() mcversion.Target {
 type Server struct {
 	Record
 	Name string
+	dir  string // 削除したサーバーの記録の場所。今あるサーバーでは空
 }
 
 func Dir(name string) string            { return filepath.Join(sys.ServersDir(), name) }
-func (s Server) Dir() string            { return Dir(s.Name) }
+func (s Server) Dir() string            { return cmp.Or(s.dir, Dir(s.Name)) }
 func (s Server) DataDir() string        { return filepath.Join(s.Dir(), "data") }
 func (s Server) WorldDir() string       { return filepath.Join(s.DataDir(), worldName) }
 func (s Server) RunsDir() string        { return filepath.Join(s.Dir(), "runs") }

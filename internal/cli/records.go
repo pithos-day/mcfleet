@@ -54,26 +54,54 @@ func (p *period) parse() (parsed record.Period, err error) {
 	return parsed, err
 }
 
-// serverIDs は、対象のサーバーの ID を返す。
-func serverIDs(names []string) ([]string, error) {
-	ids := make([]string, len(names))
-	for i, name := range names {
-		srv, err := server.Load(name)
-		if err != nil {
-			return nil, err
+// 記録を使うコマンドは、記録を残して削除したサーバーも対象にする。同じ名前のサーバーが複数あれば、すべて選ぶ。
+
+// namedIDs は、名前の一致するサーバーの ID を返す。
+func namedIDs(names []string) ([]string, error) {
+	servers, err := server.LoadRecorded()
+	if err != nil {
+		return nil, err
+	}
+	var ids []string
+	for _, name := range names {
+		found := false
+		for _, srv := range servers {
+			if srv.Name == name {
+				ids, found = append(ids, srv.ID), true
+			}
 		}
-		ids[i] = srv.ID
+		if !found {
+			return nil, fmt.Errorf(`サーバー "%s" はありません`, name)
+		}
+	}
+	return ids, nil
+}
+
+// taggedIDs は、タグの付いたサーバーの ID を返す。tag が空なら全部。
+func taggedIDs(tag string) ([]string, error) {
+	servers, err := server.LoadRecorded()
+	if err != nil {
+		return nil, err
+	}
+	var ids []string
+	for _, srv := range filterTag(servers, tag) {
+		ids = append(ids, srv.ID)
+	}
+	if len(ids) == 0 {
+		return nil, noServers(tag)
 	}
 	return ids, nil
 }
 
 // targetIDs は、対象のサーバーの ID を返す。
 func targetIDs(selected *target, args []string) ([]string, error) {
-	names, err := selected.names(args)
-	if err != nil {
+	if err := selected.check(args); err != nil {
 		return nil, err
 	}
-	return serverIDs(names)
+	if len(args) > 0 {
+		return namedIDs(args)
+	}
+	return taggedIDs(selected.tag)
 }
 
 // optionalTargetIDs は、対象の指定がなければ nil（全部）を返す。

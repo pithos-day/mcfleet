@@ -19,7 +19,7 @@ var manageCommands = []command{
 	{"port", "<名前> <番号>", "ゲームのポートを変える。止まっているサーバーだけに使える", setupPort},
 	{"tag add", "<タグ> " + targetUsage, "タグを付ける", setupTag(true)},
 	{"tag remove", "<タグ> " + targetUsage, "タグを外す", setupTag(false)},
-	{"remove", targetUsage + " [--yes] [--json]", "サーバーと、その記録を削除する。バックアップは残す", setupRemove},
+	{"remove", targetUsage + " [--keep-records] [--yes] [--json]", "サーバーと、その記録を削除する。バックアップは残す。--keep-records は記録も残し、report や compare で使えるようにする", setupRemove},
 }
 
 type execResult struct {
@@ -133,8 +133,13 @@ func setupTag(add bool) func(*flag.FlagSet) runFunc {
 	}
 }
 
+type removeResult struct {
+	KeptRuns int `json:"keptRuns"` // 記録を残した起動回の数
+}
+
 func setupRemove(flags *flag.FlagSet) runFunc {
 	selected := targetFlags(flags)
+	keepRecords := flags.Bool("keep-records", false, "")
 	yes := flags.Bool("yes", false, "")
 	asJSON := flags.Bool("json", false, "")
 	return func(ctx context.Context, args []string) error {
@@ -142,17 +147,30 @@ func setupRemove(flags *flag.FlagSet) runFunc {
 		if err != nil {
 			return err
 		}
-		question := fmt.Sprintf("%s の、ワールド、設定、起動回の記録を削除しますか？ 元に戻せません", strings.Join(names, "、"))
+		question := "%s の、ワールド、設定、起動回の記録を削除しますか？ 元に戻せません"
+		if *keepRecords {
+			question = "%s の、ワールドと設定を削除しますか？ 起動回の記録は残します。元に戻せません"
+		}
+		question = fmt.Sprintf(question, strings.Join(names, "、"))
 		if err := confirm(ctx, question, *yes); err != nil {
 			return err
 		}
-		outcomes := runBatch(names, parallel, func(name string) (struct{}, error) {
+		outcomes := runBatch(names, parallel, func(name string) (removeResult, error) {
 			srv, err := server.Load(name)
 			if err != nil {
-				return struct{}{}, err
+				return removeResult{}, err
 			}
-			return struct{}{}, fleet.Remove(ctx, srv, progress)
+			if !*keepRecords {
+				return removeResult{}, fleet.Remove(ctx, srv, progress)
+			}
+			kept, err := fleet.RemoveKeepingRecords(ctx, srv, progress)
+			return removeResult{kept}, err
 		})
-		return reportOutcomes(outcomes, *asJSON, func(name string, _ struct{}) string { return name + ": 削除しました" })
+		return reportOutcomes(outcomes, *asJSON, func(name string, result removeResult) string {
+			if *keepRecords {
+				return fmt.Sprintf("%s: 削除しました（残した記録: 起動回 %d 件）", name, result.KeptRuns)
+			}
+			return name + ": 削除しました"
+		})
 	}
 }

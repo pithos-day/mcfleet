@@ -56,15 +56,28 @@ func SetPort(ctx context.Context, srv server.Server, port int, progress Progress
 	return withStopped(ctx, srv, progress, func() error { return srv.SetGamePort(ctx, port) })
 }
 
-// Remove はサーバーを削除する。バックアップは残す。
+// Remove はサーバーを、起動回の記録ごと削除する。バックアップは残す。
 func Remove(ctx context.Context, srv server.Server, progress Progress) error {
-	return withStopped(ctx, srv, progress, func() error {
-		if err := sys.RemoveDir(srv.Dir()); err != nil {
-			return err
+	return withStopped(ctx, srv, progress, func() error { return removeFiles(srv) })
+}
+
+// RemoveKeepingRecords は、起動回の記録を残してサーバーを削除し、残した起動回の数を返す。
+func RemoveKeepingRecords(ctx context.Context, srv server.Server, progress Progress) (kept int, err error) {
+	err = withStopped(ctx, srv, progress, func() error {
+		if kept, err = srv.ArchiveRuns(); err != nil {
+			return fmt.Errorf("記録を移せないので、削除を中止しました: %w", err)
 		}
-		if err := os.Remove(socketPath(srv)); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return err
-		}
-		return nil
+		return removeFiles(srv)
 	})
+	return kept, err
+}
+
+func removeFiles(srv server.Server) error {
+	if err := sys.RemoveDir(srv.Dir()); err != nil {
+		return err
+	}
+	if err := os.Remove(socketPath(srv)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
 }

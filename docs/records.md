@@ -89,6 +89,18 @@ mcfleet log prune lab --keep 20                       # 新しい20回分を残�
 
 `log export` は、既にあるファイルには上書きしない。`log prune` は、消すものを示して確認する。最後の起動回と、動いている起動回は消さない。
 
+## サーバーを消して、記録だけを残す
+
+```sh
+mcfleet remove --tag exp --keep-records
+```
+
+ワールドと設定を消し、起動回の記録を `~/.local/share/mcfleet/archives/<サーバー名>-<ID>/` に移す。使い捨てのサーバーで実験を繰り返しても、結果だけを貯められる。
+
+- `runs`、`players`、`events`、`report`、`compare`、`log export` では、消す前と同じ名前とタグで選べる。同じ名前のサーバーを作り直したときは、両方の記録が対象になる。
+- `logs` と `info`、`log prune` は使えない。コンソールの記録は、フォルダの中の `console.jsonl` に残る。
+- 要らなくなった記録は、`archives/` の中のフォルダを消せば、集計からも消える。
+
 ## プライバシー
 
 既定では、次のものを `console.jsonl` に書く前に伏せる。

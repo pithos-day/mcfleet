@@ -374,3 +374,64 @@ func TestPrune(t *testing.T) {
 		t.Errorf("消した起動回が一覧に残っている: %+v", runs)
 	}
 }
+
+func TestRemoveKeepingRecords(t *testing.T) {
+	f := setupPlayed(t)
+	f.Must("create", "c", "--preset", "p", "--tag", "x")
+	f.Fails("動いています", "remove", "a", "--keep-records", "--yes")
+	f.Must("stop", "a")
+	f.Must("log", "rebuild")
+	before := f.Must("report", "--tag", "x", "--by", "run", "--csv")
+	run := e2e.LatestRun(t, "a").ID
+
+	var removed []struct {
+		OK       bool
+		KeptRuns int
+	}
+	f.JSON(&removed, "remove", "a", "b", "c", "--keep-records", "--yes")
+	if len(removed) != 3 || !removed[0].OK || removed[0].KeptRuns != 2 || removed[1].KeptRuns != 1 || removed[2].KeptRuns != 0 {
+		t.Errorf("削除の結果 = %+v", removed)
+	}
+	if names := e2e.EntryNames(t, sys.ServersDir()); len(names) != 0 {
+		t.Errorf("サーバーが残っている: %v", names)
+	}
+	archives := e2e.EntryNames(t, sys.ArchivesDir())
+	if len(archives) != 2 { // 起動していない c には、残す記録がない
+		t.Fatalf("残した記録 = %v", archives)
+	}
+	if text := e2e.ReadFile(t, filepath.Join(sys.ArchivesDir(), archives[0], "server.json")); !strings.Contains(text, `"rconPassword": ""`) {
+		t.Errorf("RCON のパスワードが残っている:\n%s", text)
+	}
+
+	// 名前、タグ、起動回のどれでも選べ、取り込み直しても結果は変わらない
+	for range 2 {
+		if after := f.Must("report", "--tag", "x", "--by", "run", "--csv"); after != before {
+			t.Errorf("集計が変わった:\n%s\n---\n%s", before, after)
+		}
+		f.Must("log", "rebuild")
+	}
+	f.Must("compare", "a", "b")
+	f.Must("compare", "tag:x", "run:"+run)
+	f.Must("events", "a", "--run", run)
+	f.Must("log", "export", "--all")
+
+	// 記録だけのサーバーは、ほかのコマンドの対象にならない
+	f.Fails("ありません", "start", "a")
+	f.Fails("ありません", "remove", "--tag", "x", "--yes")
+
+	// 同じ名前で作り直せて、記録は両方とも見える
+	f.Must("create", "a", "--preset", "p")
+	f.Must("start", "a")
+	record(t, "a").play("Kai", 1, 100)
+	f.Must("stop", "a")
+	var runs []runEntry
+	f.JSON(&runs, "runs", "a")
+	if len(runs) != 3 {
+		t.Errorf("起動回 = %+v", runs)
+	}
+	f.Must("remove", "a", "--yes") // --keep-records がなければ、今のサーバーの記録だけを消す
+	f.JSON(&runs, "runs", "a")
+	if len(runs) != 2 {
+		t.Errorf("削除した後の起動回 = %+v", runs)
+	}
+}

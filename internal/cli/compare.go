@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"encoding/csv"
+	"errors"
 	"flag"
 	"fmt"
 	"maps"
@@ -39,21 +40,15 @@ func parseGroup(text string) (groupSpec, error) {
 			group.filter.RunIDs = append(group.filter.RunIDs, id)
 			continue
 		}
-		names := []string{member}
-		if tag, ok := strings.CutPrefix(member, "tag:"); ok {
-			servers, err := withTag(tag)
-			if err != nil {
-				return group, err
-			}
-			if tag == "" || len(servers) == 0 {
-				return group, fmt.Errorf(`群 "%s": タグ "%s" の付いたサーバーはありません`, label, tag)
-			}
-			names = nil
-			for _, srv := range servers {
-				names = append(names, srv.Name)
-			}
+		var ids []string
+		var err error
+		if tag, ok := strings.CutPrefix(member, "tag:"); !ok {
+			ids, err = namedIDs([]string{member})
+		} else if tag == "" {
+			err = errors.New("tag: の後にタグを書いてください")
+		} else {
+			ids, err = taggedIDs(tag)
 		}
-		ids, err := serverIDs(names)
 		if err != nil {
 			return group, fmt.Errorf(`群 "%s": %w`, label, err)
 		}

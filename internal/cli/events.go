@@ -35,17 +35,14 @@ func setupEvents(flags *flag.FlagSet) runFunc {
 	follow := flags.Bool("f", false, "")
 	asJSON := flags.Bool("json", false, "")
 	return func(ctx context.Context, args []string) error {
-		names, err := selected.names(args)
+		ids, err := targetIDs(selected, args)
 		if err != nil {
 			return err
 		}
 		if *count < 0 {
 			return usagef("-n には 0 以上の整数を指定してください（0 は全部）")
 		}
-		view := eventView{asJSON: *asJSON, runID: *runID, names: playerNames, seen: map[string]int64{}}
-		if view.serverIDs, err = serverIDs(names); err != nil {
-			return err
-		}
+		view := eventView{asJSON: *asJSON, runID: *runID, names: playerNames, serverIDs: ids, seen: map[string]int64{}}
 		view.filter.Last = *count
 		if *types != "" {
 			view.filter.Types = strings.Split(*types, ",")
