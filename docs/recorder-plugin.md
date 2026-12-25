@@ -69,16 +69,3 @@ mcfleet exec rec -- kill Kai
 mcfleet stop rec
 mcfleet preset apply rec --yes    # jar をビルドし直した後に入れ直す。次の起動から効く
 ```
-
-プレイヤー役には、`minecraft-automaton` の Bot の体が使える。LLM なしで参加だけできる。実行ファイルは開発中に置き換わるので、作業用のフォルダにコピーして使う。制御用ポートは 4960 以外にする。
-
-```
-body serve 127.0.0.1:<ポート> ~/ghq/github.com/pithos-day/minecraft-automaton/characters.json <制御用ポート>
-```
-
-同じマシンで `minecraft-automaton` の検証が動いていることがある。守ること:
-
-- 自分が起動していない Java のプロセスを止めない。`pkill java` のような指定は使わない。
-- ポート 25565、25602〜25604、4960 を使わない。
-- `minecraft-automaton` のファイルを変更しない。そこでビルドもしない。
-- 確認で起動したサーバーは、必ず自分で止める。

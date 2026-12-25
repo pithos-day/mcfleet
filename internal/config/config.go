@@ -49,7 +49,7 @@ type Backup struct {
 	Keep int `json:"keep"`
 }
 
-// ReservedPorts は Minecraft の既定のポートと、minecraft-automaton が使うポート。
+// ReservedPorts は Minecraft の既定のポートと、作者のほかのツールが使うポート。
 // 設定にかかわらず割り当てない。
 var ReservedPorts = []int{25565, 25602, 25603, 25604, 4960}
 
