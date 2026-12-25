@@ -2,6 +2,12 @@
 
 このプロジェクトの主な変更を記録する。形式は [Keep a Changelog](https://keepachangelog.com/ja/1.1.0/) に、バージョンは [Semantic Versioning](https://semver.org/lang/ja/) に従う。1.0.0 になるまでは、マイナーバージョンが上がるときに互換性のない変更が入ることがある。
 
+## [Unreleased]
+
+### Fixed
+
+- GitHub の tarball や zip からビルドしたときも、`mcfleet --version` で版を表示する。
+
 ## [0.2.0] - 2026-12-26
 
 ### Added

@@ -1,0 +1,2 @@
+# tarball を作るときに、Git が版を書き込む
+internal/cli/buildversion.go export-subst
