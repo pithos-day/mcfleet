@@ -1,0 +1,44 @@
+# vX.Y.Z のタグを push すると、lint とテストをしてから、CHANGELOG.md のその版の節を本文にしたリリースを公開する。
+# タグを付ける前に、[Unreleased] の見出しを「## [X.Y.Z] - 日付」に変えておくこと。
+name: Release
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: CHANGELOG.md から本文を取り出す
+        run: |
+          awk -v heading="## [${GITHUB_REF_NAME#v}]" '
+            /^## \[/ || /^\[[^]]+\]: / { inside = index($0, heading) == 1; next }
+            inside && (started || NF) { started = 1; print }
+          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          if [ ! -s "$RUNNER_TEMP/notes.md" ]; then
+            echo "::error::CHANGELOG.md に ${GITHUB_REF_NAME#v} の節がないか、中身が空です"
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/notes.md"
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - run: make check
+
+      - name: リリースを公開する
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            --verify-tag \
+            --title "$GITHUB_REF_NAME" \
+            --notes-file "$RUNNER_TEMP/notes.md"
