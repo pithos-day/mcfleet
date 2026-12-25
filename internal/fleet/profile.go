@@ -42,7 +42,7 @@ func ReadProfile(dir string) (Profile, error) {
 	for key, value := range properties {
 		// 空の値は「指定なし」と同じ。ポートや管理用の項目は mcfleet が決めるか、使わない
 		if (value != "" || key == "motd") && preset.CheckProperty(key) == nil &&
-			key != "query.port" && !strings.HasPrefix(key, "management-server-") {
+			key != "query.port" && key != "log-ips" && !strings.HasPrefix(key, "management-server-") {
 			kept[key] = propertyValue(value)
 		}
 	}

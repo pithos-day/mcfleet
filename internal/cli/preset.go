@@ -17,35 +17,27 @@ var presetCommands = []command{
 // inspection は、プリセット1枚を読んでみた結果。
 type inspection struct {
 	preset.Entry
-	Default     bool     `json:"default"` // create で --preset を省いたときに使うもの
-	OK          bool     `json:"ok"`
-	Description string   `json:"description"`
-	Error       string   `json:"error,omitempty"`
-	Warnings    []string `json:"warnings,omitempty"`
+	Default     bool   `json:"default"` // create で --preset を省いたときに使うもの
+	OK          bool   `json:"ok"`
+	Description string `json:"description"`
+	Error       string `json:"error,omitempty"`
 }
 
 func inspect(entry preset.Entry) inspection {
-	result := inspection{Entry: entry}
-	description, warnings, err := tryLoad(entry)
+	description, err := tryLoad(entry)
 	if err != nil {
-		result.Error = err.Error()
-		return result
+		return inspection{Entry: entry, Error: err.Error()}
 	}
-	result.OK, result.Description, result.Warnings = true, description, warnings
-	return result
+	return inspection{Entry: entry, OK: true, Description: description}
 }
 
-func tryLoad(entry preset.Entry) (description string, warnings []string, err error) {
+func tryLoad(entry preset.Entry) (description string, err error) {
 	if entry.Kind == preset.KindLog {
 		log, err := preset.LoadLog(entry.Name)
-		return log.Description, nil, err
+		return log.Description, err
 	}
-	server, logName, err := preset.LoadServer(entry.Name, nil)
-	if err != nil {
-		return "", nil, err
-	}
-	log, err := preset.LoadLog(logName)
-	return server.Description, preset.RecordingWarnings(server, log), err
+	settings, err := resolveSettings(entry.Name, "", nil) // ログ用プリセットの指定も確かめる
+	return settings.Server.Description, err
 }
 
 func allPresets() ([]preset.Entry, error) {
@@ -192,9 +184,6 @@ func printInspections(results []inspection) {
 		fmt.Printf("%s  %s  %s\n", mark, result.Kind.Label(), result.Name)
 		if result.Error != "" {
 			fmt.Printf("    %s\n", result.Error)
-		}
-		for _, warning := range result.Warnings {
-			fmt.Printf("    警告: %s\n", warning)
 		}
 	}
 }

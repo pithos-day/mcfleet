@@ -14,7 +14,6 @@ import (
 	"unicode/utf16"
 	"unicode/utf8"
 
-	"github.com/pithos-day/mcfleet/internal/preset"
 	"github.com/pithos-day/mcfleet/internal/sys"
 )
 
@@ -73,9 +72,9 @@ func updateProperties(path string, values map[string]string, remove []string) er
 }
 
 // WriteProperties は、プリセットの内容と、mcfleet が管理する項目を server.properties に書く。
-func WriteProperties(record Record, settings preset.Server, data string, remove []string) error {
+func WriteProperties(record Record, settings Settings, data string, remove []string) error {
 	values := map[string]string{}
-	for key, value := range settings.Properties {
+	for key, value := range settings.Server.Properties {
 		values[key] = value.String()
 	}
 	maps.Copy(values, map[string]string{
@@ -89,6 +88,7 @@ func WriteProperties(record Record, settings preset.Server, data string, remove 
 		"level-seed":                record.Seed,
 		"enable-query":              "false",
 		"management-server-enabled": "false",
+		"log-ips":                   strconv.FormatBool(settings.Log.Privacy.IP), // プリセットの [properties] より優先する
 	})
 	return updateProperties(filepath.Join(data, "server.properties"), values, remove)
 }

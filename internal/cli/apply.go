@@ -222,9 +222,6 @@ func setupPresetApply(flags *flag.FlagSet) runFunc {
 		if !*asJSON {
 			c.print()
 		}
-		for _, warning := range preset.RecordingWarnings(c.desired.Server, c.desired.Log) {
-			warn(warning)
-		}
 		applicable := 0
 		for _, change := range c.changes {
 			if change.Blocked == "" {

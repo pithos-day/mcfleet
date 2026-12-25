@@ -43,6 +43,17 @@ func (s Scalar) String() string {
 	return fmt.Sprint(s.value)
 }
 
+// SQL は、SQLite の json_extract の結果と比べられる値を返す。
+func (s Scalar) SQL() any {
+	if flag, ok := s.value.(bool); ok {
+		if flag {
+			return 1
+		}
+		return 0
+	}
+	return s.value
+}
+
 func (s Scalar) MarshalJSON() ([]byte, error) { return json.Marshal(s.value) }
 
 func (s *Scalar) UnmarshalJSON(data []byte) error {
@@ -145,49 +156,6 @@ type Init struct {
 	Commands []string `json:"commands" toml:"commands"`
 }
 
-// Log は、すべて解決した後のログ用の設定。
-type Log struct {
-	Description string    `json:"description" toml:"description"`
-	Events      Events    `json:"events" toml:"events"`
-	Privacy     Privacy   `json:"privacy" toml:"privacy"`
-	Samples     Samples   `json:"samples" toml:"samples"`
-	Stats       Stats     `json:"stats" toml:"stats"`
-	Retention   Retention `json:"retention" toml:"retention"`
-	Metrics     []Metric  `json:"metrics,omitempty" toml:"metrics,omitempty"`
-}
-
-type Events struct {
-	JoinLeave    bool `json:"join_leave" toml:"join_leave"`
-	Deaths       bool `json:"deaths" toml:"deaths"`
-	Advancements bool `json:"advancements" toml:"advancements"`
-	Chat         bool `json:"chat" toml:"chat"`
-}
-
-type Privacy struct {
-	IP bool `json:"ip" toml:"ip"`
-}
-
-type Samples struct {
-	IntervalSec int      `json:"interval_sec" toml:"interval_sec"`
-	Fields      []string `json:"fields" toml:"fields"`
-}
-
-type Stats struct {
-	Enabled bool `json:"enabled" toml:"enabled"`
-}
-
-type Retention struct {
-	KeepRuns int `json:"keep_runs" toml:"keep_runs"`
-}
-
-type Metric struct {
-	Name   string   `json:"name" toml:"name"`
-	Label  string   `json:"label,omitempty" toml:"label,omitempty"`
-	Source string   `json:"source" toml:"source"`
-	Keys   []string `json:"keys" toml:"keys"`
-	Agg    string   `json:"agg" toml:"agg"`
-}
-
 func defaultServer() Server {
 	return Server{
 		Version:        "latest",
@@ -199,14 +167,6 @@ func defaultServer() Server {
 		Properties:     map[string]Scalar{},
 		GameRules:      map[string]Scalar{},
 		Init:           Init{Commands: []string{}},
-	}
-}
-
-func defaultLog() Log {
-	return Log{
-		Events:  Events{JoinLeave: true, Deaths: true, Advancements: true},
-		Samples: Samples{IntervalSec: 10, Fields: []string{"position", "health", "food", "xp"}},
-		Stats:   Stats{Enabled: true},
 	}
 }
 
@@ -230,7 +190,6 @@ var (
 	gameRulePattern = regexp.MustCompile(`^([a-z0-9_.-]+:)?[a-z0-9_]+$`)
 	playerPattern   = regexp.MustCompile(`^\S{1,64}$`)
 	uuidPattern     = regexp.MustCompile(`^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$`)
-	metricPattern   = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]*$`)
 	heapPattern     = regexp.MustCompile(`^-Xm[sx]`)
 )
 
@@ -266,22 +225,6 @@ var serverShape = schema.Shape{
 	"gamerules":  schema.Map(checkGameRule, gameRuleValue),
 	"players":    schema.Sub(schema.Shape{"whitelist": schema.List(player), "ops": schema.List(operator)}),
 	"init":       schema.Sub(schema.Shape{"commands": schema.List(command)}),
-}
-
-var logShape = schema.Shape{
-	"description": schema.String,
-	"extends":     presetName,
-	"events": schema.Sub(schema.Shape{
-		"join_leave": schema.Bool, "deaths": schema.Bool, "advancements": schema.Bool, "chat": schema.Bool,
-	}),
-	"privacy": schema.Sub(schema.Shape{"ip": schema.Bool}),
-	"samples": schema.Sub(schema.Shape{
-		"interval_sec": schema.Int(0, 86400),
-		"fields":       schema.List(schema.OneOf("position", "health", "food", "xp", "inventory")),
-	}),
-	"stats":     schema.Sub(schema.Shape{"enabled": schema.Bool}),
-	"retention": schema.Sub(schema.Shape{"keep_runs": schema.AtLeast(0)}),
-	"metrics":   schema.List(metric),
 }
 
 func size(value any) (any, error) {
@@ -401,18 +344,6 @@ func command(value any) (any, error) {
 	return text, nil
 }
 
-var metricShape = schema.Shape{
-	"name":   schema.Match(metricPattern, "英字で始まる英数字と _ で指定してください"),
-	"label":  schema.String,
-	"source": schema.OneOf("stats", "events", "samples"),
-	"keys":   schema.List(schema.String),
-	"agg":    schema.OneOf("sum", "count", "avg", "min", "max"),
-}
-
-func metric(value any) (any, error) {
-	return withRequired(metricShape, value, "name", "source", "keys", "agg")
-}
-
 var playerShape = schema.Shape{
 	"name": schema.Match(playerPattern, "プレイヤー名を指定してください"),
 	"uuid": schema.Match(uuidPattern, "069a79f4-44e9-4726-a5be-fca90e38aaf5 のような形式で指定してください"),
@@ -447,21 +378,6 @@ func withRequired(shape schema.Shape, value any, required ...string) (any, error
 		}
 	}
 	return checked, nil
-}
-
-// RecordingWarnings は、ゲーム側の設定が原因で、ログ用プリセットが求める記録を取れない組み合わせを返す。
-func RecordingWarnings(server Server, log Log) []string {
-	off := func(rule string) bool {
-		return server.GameRules[rule].value == false || server.GameRules["minecraft:"+rule].value == false
-	}
-	var warnings []string
-	if log.Events.Deaths && off("show_death_messages") {
-		warnings = append(warnings, "ゲームルール show_death_messages が false なので、死亡（deaths）を記録できません")
-	}
-	if log.Events.Advancements && off("show_advancement_messages") {
-		warnings = append(warnings, "ゲームルール show_advancement_messages が false なので、進捗（advancements）を記録できません")
-	}
-	return warnings
 }
 
 // ToTOML は設定を TOML で書き出す。

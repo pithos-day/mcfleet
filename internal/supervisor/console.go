@@ -32,8 +32,9 @@ var (
 // 記録に失敗しても、サーバーは止めない。
 type console struct {
 	file  *os.File
-	ready chan struct{} // Done と RCON の両方がログに出たら閉じる
-	ended chan struct{} // 標準出力が閉じたら閉じる
+	mask  func(string) string // 記録しないと決めた部分を伏せる
+	ready chan struct{}       // Done と RCON の両方がログに出たら閉じる
+	ended chan struct{}       // 標準出力が閉じたら閉じる
 
 	// ここから下は、ended が閉じた後にだけ読んでよい。
 	last      []string
@@ -43,8 +44,8 @@ type console struct {
 	crashed   bool
 }
 
-func openConsole(path string) *console {
-	c := &console{ready: make(chan struct{}), ended: make(chan struct{})}
+func openConsole(path string, mask func(string) string) *console {
+	c := &console{mask: mask, ready: make(chan struct{}), ended: make(chan struct{})}
 	c.file, c.lostError = os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 	return c
 }
@@ -61,7 +62,7 @@ func (c *console) consume(output io.Reader) {
 		if line != "" {
 			line = strings.ToValidUTF8(strings.TrimRight(line, "\r\n"), "\uFFFD")
 			line = ansiPattern.ReplaceAllLiteralString(line, "")
-			c.write(line)
+			c.write(c.mask(line))
 			done = done || donePattern.MatchString(line)
 			rcon = rcon || rconPattern.MatchString(line)
 			c.stopped = c.stopped || stopPattern.MatchString(line)

@@ -17,7 +17,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/pithos-day/mcfleet/internal/mcversion"
 	"github.com/pithos-day/mcfleet/internal/rcon"
+	"github.com/pithos-day/mcfleet/internal/record"
 	"github.com/pithos-day/mcfleet/internal/server"
 	"github.com/pithos-day/mcfleet/internal/sys"
 )
@@ -177,6 +179,7 @@ func (s *supervisor) setUp() {
 	if err == nil && !record.InitDone && !s.stopRequested() {
 		s.runInitCommands(settings.Init.Commands)
 	}
+	s.checkRecorder()
 	now := time.Now()
 	s.update(func() {
 		s.run.ReadyAt = &now
@@ -185,6 +188,22 @@ func (s *supervisor) setUp() {
 		}
 	})
 	s.saveRun()
+}
+
+// checkRecorder は、log4mc が入っているのに記録が始まっていなければ、警告を残す。
+func (s *supervisor) checkRecorder() {
+	if s.run.Loader != mcversion.Paper || !record.PluginInstalled(s.srv) || record.OverridesConfig(s.run.Settings.Server) {
+		return
+	}
+	status, err := record.ReadStatus(s.srv, s.run.ID)
+	switch {
+	case err != nil:
+		s.addWarning("log4mc の状態を読めません: %v", err)
+	case status == nil:
+		s.addWarning("log4mc が入っていますが、記録が始まっていません。mcfleet logs %s で確認してください", s.srv.Name)
+	case status.State == "failed":
+		s.addWarning("log4mc が記録に失敗しました: %s", status.LastError)
+	}
 }
 
 func (s *supervisor) recordSeed(ctx context.Context, recorded string) {

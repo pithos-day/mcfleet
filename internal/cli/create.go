@@ -163,9 +163,6 @@ func setupCreate(flags *flag.FlagSet) runFunc {
 			return err
 		}
 		settings := specs[0].Settings // 台ごとに違うのはシード値だけ
-		for _, warning := range preset.RecordingWarnings(settings.Server, settings.Log) {
-			warn(warning)
-		}
 		if err := server.CheckFiles(settings.Server); err != nil {
 			return err
 		}

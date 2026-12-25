@@ -49,8 +49,8 @@ func settle(srv server.Server, current, desired server.Settings) server.Settings
 	return desired
 }
 
-// flatten は、設定を「項目名 → 値」の1段の表にする。
-func flatten(settings server.Settings) (map[string]string, error) {
+// Flatten は、設定を「項目名 → 値」の1段の表にする。
+func Flatten(settings server.Settings) (map[string]string, error) {
 	flat := map[string]string{"log_preset": settings.LogPreset}
 	for prefix, value := range map[string]any{"": settings.Server, "log.": settings.Log} {
 		data, err := json.Marshal(value)
@@ -87,7 +87,7 @@ func Diff(srv server.Server, current, desired server.Settings) ([]Change, error)
 	var flats [3]map[string]string
 	for i, settings := range []server.Settings{current, desired, settle(srv, current, desired)} {
 		var err error
-		if flats[i], err = flatten(settings); err != nil {
+		if flats[i], err = Flatten(settings); err != nil {
 			return nil, err
 		}
 	}
@@ -147,5 +147,5 @@ func Apply(ctx context.Context, srv server.Server, presetName string, desired se
 	if err != nil {
 		return err
 	}
-	return server.WriteProperties(srv.Record, applied.Server, srv.DataDir(), removed)
+	return server.WriteProperties(srv.Record, applied, srv.DataDir(), removed)
 }

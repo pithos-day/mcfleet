@@ -15,6 +15,7 @@ import (
 
 	"github.com/pithos-day/mcfleet/internal/config"
 	"github.com/pithos-day/mcfleet/internal/mcversion"
+	"github.com/pithos-day/mcfleet/internal/record"
 	"github.com/pithos-day/mcfleet/internal/server"
 	"github.com/pithos-day/mcfleet/internal/sys"
 )
@@ -137,7 +138,7 @@ func (s *supervisor) prepare() (server.Run, *exec.Cmd, error) {
 	if err != nil {
 		return run, nil, err
 	}
-	if err := server.WriteProperties(srv.Record, settings.Server, srv.DataDir(), nil); err != nil {
+	if err := server.WriteProperties(srv.Record, settings, srv.DataDir(), nil); err != nil {
 		return run, nil, err
 	}
 	if err := os.WriteFile(filepath.Join(srv.DataDir(), "eula.txt"), []byte("eula=true\n"), 0o644); err != nil {
@@ -171,6 +172,12 @@ func (s *supervisor) prepare() (server.Run, *exec.Cmd, error) {
 	if version.Loader == mcversion.Paper {
 		// 端末ではないので、行の編集と色付けをさせない
 		args = append(args, "-Dterminal.jline=false", "-Dterminal.ansi=false")
+		// log4mc が入っていなければ、使われないだけ
+		recorder, err := record.WriteConfig(srv, run)
+		if err != nil {
+			return run, nil, err
+		}
+		args = append(args, recorder)
 	}
 	args = append(args, settings.Server.JavaArgs...)
 	args = append(args, "-DbundlerRepoDir="+version.LibraryDir(), "-jar", mcversion.JarPath(version.ID), "nogui")
@@ -198,7 +205,7 @@ func (s *supervisor) superviseOnce() (server.Run, error) {
 		writer.Close()
 		return run, err
 	}
-	output := openConsole(s.srv.ConsolePath(run.ID))
+	output := openConsole(s.srv.ConsolePath(run.ID), masker(run.Settings.Log))
 	err = cmd.Start()
 	writer.Close()
 	if err != nil {

@@ -65,7 +65,8 @@ func TestBuiltinPresets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	equal(t, "log", log.Events, defaultLog().Events)
+	log.Description = ""
+	equal(t, "log", log, defaultLog())
 }
 
 func TestPrecedence(t *testing.T) {
@@ -180,27 +181,61 @@ func TestParseOverrides(t *testing.T) {
 	wantError(t, err, "キー=値")
 }
 
-func TestRecordingWarnings(t *testing.T) {
+func TestLogPreset(t *testing.T) {
 	preset := setup(t)
-	preset(KindServer, "x", "[gamerules]\nshow_death_messages = false\nshow_advancement_messages = false")
-	settings, _ := mustLoad(t, "x")
-	equal(t, "警告の数", len(RecordingWarnings(settings, defaultLog())), 2)
-	equal(t, "記録しないなら警告しない", len(RecordingWarnings(settings, Log{})), 0)
-	equal(t, "ルールを指定しなければ警告しない", len(RecordingWarnings(defaultServer(), defaultLog())), 0)
-}
-
-func TestMetrics(t *testing.T) {
-	preset := setup(t)
-	const metric = "[[metrics]]\nname = \"stone\"\nsource = \"stats\"\nkeys = [\"a\"]\n"
-	preset(KindLog, "x", "extends = \"standard\"\n"+metric+"agg = \"sum\"")
+	preset(KindLog, "x", `extends = "standard"
+[events]
+chat = true
+inventory_change = false
+[tracks]
+interval_ticks = 0
+[[metrics]]
+name = "ore"
+source = "events"
+type = "block_break"
+where = { "block.type" = ["minecraft:iron_ore", "minecraft:deepslate_iron_ore"], gamemode = "survival" }
+exclude = { tool = "minecraft:air" }
+agg = "count"`)
 	log, err := LoadLog("x")
 	if err != nil {
 		t.Fatal(err)
 	}
-	equal(t, "metrics", log.Metrics, []Metric{{Name: "stone", Source: "stats", Keys: []string{"a"}, Agg: "sum"}})
-	preset(KindLog, "x", metric)
-	_, err = LoadLog("x")
-	wantError(t, err, "metrics.1.agg: 必須")
+	if !log.Events["chat"] || log.Events["inventory_change"] || !log.Events["death"] || log.Tracks.IntervalTicks != 0 {
+		t.Errorf("合成した設定が正しくない: %+v", log)
+	}
+	equal(t, "metrics", log.Metrics, []Metric{{
+		Name: "ore", Source: SourceEvents, Type: "block_break", Agg: AggCount,
+		Where:   map[string][]Scalar{"block.type": {{"minecraft:iron_ore"}, {"minecraft:deepslate_iron_ore"}}, "gamemode": {{"survival"}}},
+		Exclude: map[string][]Scalar{"tool": {{"minecraft:air"}}},
+	}})
+
+	text, err := ToTOML(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	preset(KindLog, "saved", text)
+	if again, err := LoadLog("saved"); err != nil || !reflect.DeepEqual(again, log) {
+		t.Errorf("書き出して読み直すと変わった: %v\n%+v\n%+v", err, again, log)
+	}
+}
+
+func TestLogPresetErrors(t *testing.T) {
+	preset := setup(t)
+	const head = "[[metrics]]\nname = \"a\"\n"
+	for text, want := range map[string]string{
+		"[events]\ndeaths = true":                                                                "events.deaths: 未知の項目",
+		head + "source = \"events\"\nagg = \"count\"":                                            "metrics.1.type: 必須",
+		head + "source = \"events\"\ntype = \"craft\"\nagg = \"sum\"":                            "metrics.1.field: ",
+		head + "source = \"totals\"\nfield = \"playTicks\"\ntype = \"craft\"\nagg = \"sum\"":     "metrics.1.type: ",
+		head + "source = \"totals\"\nfield = \"playTicks\"\nagg = \"count\"":                     "metrics.1.agg: ",
+		head + "source = \"samples\"\nfield = \"health\"\nagg = \"median\"":                      "metrics.1.agg: ",
+		head + "source = \"samples\"\nfield = \"a'b\"\nagg = \"min\"":                            "metrics.1.field: ",
+		"[[metrics]]\nname = \"deaths\"\nsource = \"events\"\ntype = \"death\"\nagg = \"count\"": "組み込みの項目",
+	} {
+		preset(KindLog, "x", text)
+		_, err := LoadLog("x")
+		wantError(t, err, want)
+	}
 }
 
 func TestUserPresetOverridesBuiltin(t *testing.T) {

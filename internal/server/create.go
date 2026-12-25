@@ -81,7 +81,7 @@ func Install(
 		if err := writeRecord(root, record); err != nil {
 			return err
 		}
-		if err := WriteProperties(record, settings.Server, data, nil); err != nil {
+		if err := WriteProperties(record, settings, data, nil); err != nil {
 			return err
 		}
 		return os.Rename(root, server.Dir())
