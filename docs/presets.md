@@ -132,7 +132,7 @@ agg = "sum"
 | `exclude` | 値が一致する行を除く |
 | `agg` | `count`、`sum`、`avg`、`min`、`max`。`totals` では `count` を使えない |
 
-行にある項目は [log4mc との取り決め](recorder-plugin.md) の「4. 記録する出来事」を参照。定義は起動のたびに記録へ写すので、過去の記録に新しい定義を使うときは、`report` に `--log-preset <名前>` を付ける。
+行にある項目は log4mc の[出力の形式](https://github.com/pithos-day/log4mc/blob/main/docs/output.md#出来事)を参照。定義は起動のたびに記録へ写すので、過去の記録に新しい定義を使うときは、`report` に `--log-preset <名前>` を付ける。
 
 ## config.toml
 
