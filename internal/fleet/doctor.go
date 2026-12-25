@@ -174,6 +174,7 @@ func (d *doctor) checkLeftovers(servers []server.Server) {
 	for _, pattern := range []string{
 		filepath.Join(sys.ServersDir(), sys.TempPrefix+"*"),
 		filepath.Join(sys.ServersDir(), "*", "data", sys.TempPrefix+"*"),
+		filepath.Join(sys.ServersDir(), "*", "runs", sys.TempPrefix+"*"),
 		filepath.Join(sys.JarsDir(), "*", sys.TempPrefix+"*"),
 		filepath.Join(sys.BackupsDir(), "*", sys.TempPrefix+"*"),
 	} {

@@ -100,7 +100,7 @@ mcfleet は、Java の起動時にシステムプロパティを1つ付ける。
 
 **プロパティがないときは、何も記録しない。** ログに1行出すだけにし、エラーにはしない。
 
-> mcfleet 側は、このプロパティとファイルを渡す部分をまだ実装していない。それまでは、上の形のファイルを手で作り、プリセットの `java_args` でプロパティを渡して試す（「7. 動作確認の方法」）。
+> mcfleet は、Paper のサーバーを起動するたびに、ログ用プリセットの内容でこのファイルを作り、プロパティを付ける。プリセットの `java_args` で同じプロパティを指定すると、そちらを優先する。
 
 ### 3.2 書き出すもの
 
@@ -338,7 +338,6 @@ loader = "paper"
 version = "26.4.1"
 memory = { min = "512M", max = "1G" }
 plugins = ["/絶対パス/log4mc.jar"]
-java_args = ["-Dlog4mc.config=/絶対パス/recorder-config.json"]   # mcfleet が対応するまでの代わり
 
 [properties]
 level-type = "minecraft:flat"
@@ -356,7 +355,7 @@ mcfleet stop rec
 mcfleet preset apply rec --yes    # jar をビルドし直した後に入れ直す。次の起動から効く
 ```
 
-この方法では、起動し直しても `outputDir` が同じになる。起動ごとに分けたいときは、ファイルの `runId` と `outputDir` を書き換える。
+記録は、起動するたびに `~/.local/share/mcfleet/servers/rec/runs/<起動回 ID>/` へ分かれて入る。`mcfleet info rec` で記録の状態を、`mcfleet events rec -f` で出来事を見られる。
 
 プレイヤー役には、`minecraft-automaton` の Bot の体が使える。LLM なしで参加だけできる。実行ファイルは開発中に置き換わるので、作業用のフォルダにコピーして使う。制御用ポートは 4960 以外にする。
 

@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"flag"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/pithos-day/mcfleet/internal/fleet"
 	"github.com/pithos-day/mcfleet/internal/mcversion"
+	"github.com/pithos-day/mcfleet/internal/record"
 	"github.com/pithos-day/mcfleet/internal/server"
 	"github.com/pithos-day/mcfleet/internal/supervisor"
 	"github.com/pithos-day/mcfleet/internal/sys"
@@ -137,6 +139,9 @@ type runJSON struct {
 	Warnings  []string         `json:"warnings"`
 	LostLines int              `json:"lostLines"`
 	LastLines []string         `json:"lastLines,omitempty"`
+	// Recorder は log4mc の状態。動いていなければ null。Gaps は、記録の欠け。
+	Recorder *record.Status `json:"recorder"`
+	Gaps     []string       `json:"gaps"`
 }
 
 type infoJSON struct {
@@ -192,15 +197,33 @@ func loadRecentRuns(srv server.Server) ([]runJSON, error) {
 		if err != nil {
 			return nil, err
 		}
+		status, err := record.ReadStatus(srv, id)
+		if err != nil {
+			return nil, err
+		}
 		runs = append(runs, runJSON{
 			run.ID, run.StartedAt, run.EndedAt, run.EndReason, run.ExitCode, run.Signal, run.Note,
-			run.Warnings, run.LostLines, run.LastLines,
+			run.Warnings, run.LostLines, run.LastLines, status, append([]string{}, (record.Run{Run: run, Status: status}).Gaps()...),
 		})
 	}
 	return runs, nil
 }
 
 const timeLayout = "2006-01-02 15:04:05"
+
+// describeRecorder は、最後の起動回の記録の状態を1行にする。
+func describeRecorder(status *record.Status) string {
+	if status == nil {
+		return "なし（log4mc が動いていません）"
+	}
+	state := map[string]string{"recording": "記録中", record.StateClosed: "完了", "failed": "失敗"}[status.State]
+	text := fmt.Sprintf("log4mc %s、%s（出来事 %d、状態 %d、動き %d 行）", status.PluginVersion, cmp.Or(state, status.State),
+		status.Written.Events, status.Written.Samples, status.Written.Tracks)
+	if status.LastError != "" {
+		text += "、最後の失敗: " + status.LastError
+	}
+	return text
+}
 
 func printInfo(info infoJSON) {
 	row := listRow(info.overviewJSON)
@@ -236,6 +259,7 @@ func printInfo(info infoJSON) {
 		fmt.Println("\nまだ起動したことがありません")
 		return
 	}
+	fmt.Printf("%s%s%s\n", "記録", strings.Repeat(" ", 12-displayWidth("記録")), describeRecorder(info.Runs[0].Recorder))
 	fmt.Println("\n最近の起動回:")
 	var rows [][]string
 	for _, run := range info.Runs {
@@ -254,6 +278,9 @@ func printInfo(info infoJSON) {
 		notes := slices.Clone(run.Warnings)
 		if run.Note != "" {
 			notes = append(notes, run.Note)
+		}
+		if run.Recorder != nil {
+			notes = append(notes, run.Gaps...)
 		}
 		rows = append(rows, []string{run.ID, run.StartedAt.Local().Format(timeLayout), duration, result, strings.Join(notes, " / ")})
 	}

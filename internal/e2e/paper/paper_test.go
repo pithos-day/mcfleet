@@ -1,8 +1,6 @@
 package paper
 
 import (
-	"archive/zip"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -14,29 +12,6 @@ import (
 	"github.com/pithos-day/mcfleet/internal/sys"
 	"github.com/pithos-day/mcfleet/internal/testutil"
 )
-
-func writeJar(t *testing.T, path string, files map[string]string) {
-	t.Helper()
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	out, err := os.Create(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer out.Close()
-	archive := zip.NewWriter(out)
-	for name, text := range files {
-		file, err := archive.Create(name)
-		if err != nil {
-			t.Fatal(err)
-		}
-		file.Write([]byte(text))
-	}
-	if err := archive.Close(); err != nil {
-		t.Fatal(err)
-	}
-}
 
 func writePreset(f *testutil.Fleet, name, text string) {
 	f.WriteFile(filepath.Join(preset.UserDir(preset.KindServer), name+".toml"), text)
@@ -107,8 +82,8 @@ func TestPaperErrors(t *testing.T) {
 func TestPluginsAndFiles(t *testing.T) {
 	f := testutil.NewFleet(t)
 	first, second := filepath.Join(f.Root, "dev", "first.jar"), filepath.Join(f.Root, "dev", "second.jar")
-	writeJar(t, first, map[string]string{"plugin.yml": "name: First"})
-	writeJar(t, second, map[string]string{"paper-plugin.yml": "name: Second"})
+	testutil.WriteJar(t, first, map[string]string{"plugin.yml": "name: First"})
+	testutil.WriteJar(t, second, map[string]string{"paper-plugin.yml": "name: Second"})
 	f.WriteFile(filepath.Join(f.Root, "conf", "a.yml"), "a: 1")
 	const base = "loader = \"paper\"\n"
 	files := "[files]\n\"plugins/First\" = \"" + filepath.Join(f.Root, "conf") + "\"\n"
@@ -126,9 +101,9 @@ func TestPluginsAndFiles(t *testing.T) {
 	f.Must("stop", "a")
 
 	// 開発中の jar を作り直したら、apply だけで入れ直せる。自分で置いた jar と、サーバーが作ったデータは残る
-	writeJar(t, first, map[string]string{"plugin.yml": "name: First\nversion: 2"})
+	testutil.WriteJar(t, first, map[string]string{"plugin.yml": "name: First\nversion: 2"})
 	manual := filepath.Join(data, "plugins", "manual.jar")
-	writeJar(t, manual, map[string]string{"plugin.yml": "name: Manual"})
+	testutil.WriteJar(t, manual, map[string]string{"plugin.yml": "name: Manual"})
 	f.WriteFile(filepath.Join(data, "plugins", "First", "data.db"), "db")
 	writePreset(f, "p", base+"build = 89\nplugins = [\""+first+"\"]\n"+files)
 	f.Must("preset", "apply", "a", "--yes")
@@ -148,7 +123,7 @@ func TestPluginsAndFiles(t *testing.T) {
 
 	f.Fails("ファイルがありません", "create", "x", "--preset", "p", "--set", `plugins=["/nothing.jar"]`)
 	bad := filepath.Join(f.Root, "bad.jar")
-	writeJar(t, bad, map[string]string{"x": ""})
+	testutil.WriteJar(t, bad, map[string]string{"x": ""})
 	f.Fails("プラグインではありません", "create", "x", "--preset", "p", "--set", `plugins=["`+bad+`"]`)
 	f.Fails("[properties] で指定", "create", "x", "--set", "files.server.properties=/x")
 	f.Fails("相対パス", "create", "x", "--set", "files.../x=/x")
@@ -174,12 +149,12 @@ func TestImportPaperServer(t *testing.T) {
 	f := testutil.NewFleet(t)
 	dir := filepath.Join(f.Root, "mine")
 	f.WriteFile(filepath.Join(dir, "server.properties"), "motd=x\n")
-	writeJar(t, filepath.Join(dir, "paper.jar"), map[string]string{
+	testutil.WriteJar(t, filepath.Join(dir, "paper.jar"), map[string]string{
 		"version.json": `{"id":"26.4.1"}`, "io/papermc/paperclip/Main.class": "",
 	})
 	f.WriteFile(filepath.Join(dir, ".paper", "version_history.json"), `{"currentVersion":"26.4.1-89-2f41c8a (MC: 26.4.1)"}`)
 	f.WriteFile(filepath.Join(dir, "config", "paper-global.yml"), "global: 1")
-	writeJar(t, filepath.Join(dir, "plugins", "one.jar"), map[string]string{"plugin.yml": ""})
+	testutil.WriteJar(t, filepath.Join(dir, "plugins", "one.jar"), map[string]string{"plugin.yml": ""})
 	f.Must("preset", "import", dir, "mine")
 	f.Must("create", "a", "--preset", "mine")
 	data := e2e.Load(t, "a").DataDir()

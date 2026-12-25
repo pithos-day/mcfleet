@@ -74,6 +74,20 @@ func fakeLog(format string, args ...any) {
 	fmt.Printf("[%s] [Server thread/INFO]: %s\n", time.Now().Format("15:04:05"), fmt.Sprintf(format, args...))
 }
 
+// recorder は、log4mc の代役として recorder.json を書く。記録の行は、テストが自分で書く。
+func (s *fakeServer) recorder(state string) {
+	jars, _ := filepath.Glob("plugins/log4mc*.jar")
+	path := s.defines["log4mc.config"]
+	if !fakePaper || len(jars) == 0 || path == "" || s.defines["fake.noRecorder"] != "" {
+		return
+	}
+	var config struct{ OutputDir string }
+	data, _ := os.ReadFile(path)
+	json.Unmarshal(data, &config)
+	status, _ := json.Marshal(map[string]any{"schema": 1, "pluginVersion": "0.0.1", "state": state, "updatedAt": time.Now()})
+	os.WriteFile(filepath.Join(config.OutputDir, "recorder.json"), status, 0o644)
+}
+
 func (s *fakeServer) save() {
 	data, _ := json.Marshal(s.state)
 	os.WriteFile(fakeStatePath, data, 0o644)
@@ -97,6 +111,7 @@ func (s *fakeServer) run() {
 	if data, err := os.ReadFile(fakeStatePath); err == nil {
 		json.Unmarshal(data, &s.state)
 	}
+	s.recorder("recording")
 	delay, _ := strconv.Atoi(s.defines["fake.startDelay"])
 	time.Sleep(time.Duration(delay) * time.Millisecond)
 	if _, err := net.Listen("tcp", "127.0.0.1:"+s.properties["server-port"]); err != nil {
@@ -184,6 +199,12 @@ func (s *fakeServer) command(line string) string {
 	switch name {
 	case "list":
 		return "There are 2 of a max of 20 players online: Kai, Sora"
+	case "say":
+		fakeLog("[Not Secure] [Rcon] %s", rest)
+		return ""
+	case "log":
+		fakeLog("%s", rest)
+		return "ok"
 	case "seed":
 		seed, _ := os.ReadFile("world/level.dat")
 		return fmt.Sprintf("Seed: [%s]", seed)
@@ -232,6 +253,7 @@ func (s *fakeServer) command(line string) string {
 					fakeLog("Stopping the server")
 				}
 				s.save()
+				s.recorder("closed")
 				os.Exit(0)
 			})
 		}
