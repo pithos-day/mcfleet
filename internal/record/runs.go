@@ -44,18 +44,24 @@ func (r Run) Gaps() []string {
 	return gaps
 }
 
+// Period は時刻の範囲。Since は含み、Until は含まない。ゼロなら、その側では絞り込まない。
+type Period struct{ Since, Until time.Time }
+
+func (p Period) Contains(at time.Time) bool {
+	return (p.Since.IsZero() || !at.Before(p.Since)) && (p.Until.IsZero() || at.Before(p.Until))
+}
+
 // Filter は起動回の絞り込み。ServerIDs と RunIDs は、どちらかに当てはまればよい。両方とも空なら全部。
 type Filter struct {
 	ServerIDs, RunIDs []string
-	// Since と Until は、起動回の開始時刻の範囲。ゼロなら絞り込まない。
-	Since, Until time.Time
+	Period            // 起動回の開始時刻の範囲
 }
 
 func (f Filter) match(serverID string, run server.Run) bool {
 	if len(f.ServerIDs)+len(f.RunIDs) > 0 && !slices.Contains(f.ServerIDs, serverID) && !slices.Contains(f.RunIDs, run.ID) {
 		return false
 	}
-	return (f.Since.IsZero() || !run.StartedAt.Before(f.Since)) && (f.Until.IsZero() || run.StartedAt.Before(f.Until))
+	return f.Contains(run.StartedAt)
 }
 
 // Runs は、条件に合う起動回を古い順に返す。
@@ -168,7 +174,7 @@ type Event struct {
 type EventFilter struct {
 	Players, Types []string
 	ExceptType     string
-	Since, Until   time.Time
+	Period
 	// Last は、新しいものから数えた件数の上限。0 なら全部。
 	Last int
 }

@@ -77,7 +77,7 @@ func setupCompare(flags *flag.FlagSet) runFunc {
 		if len(args) < 2 {
 			return usagef("比べる群を2つ以上指定してください")
 		}
-		since, until, err := options.when.parse()
+		within, err := options.when.parse()
 		if err != nil {
 			return err
 		}
@@ -94,7 +94,7 @@ func setupCompare(flags *flag.FlagSet) runFunc {
 				return err
 			}
 			filter := specs[i].filter
-			filter.Since, filter.Until = since, until
+			filter.Period = within
 			if members[i], err = index.Runs(ctx, filter); err != nil {
 				return err
 			}
@@ -316,7 +316,7 @@ func setupExport(flags *flag.FlagSet) runFunc {
 			return err
 		}
 		var filter record.EventFilter
-		if filter.Since, filter.Until, err = when.parse(); err != nil {
+		if filter.Period, err = when.parse(); err != nil {
 			return err
 		}
 		index, err := record.Open(ctx, progress)
@@ -462,7 +462,7 @@ func exportSessions(ctx context.Context, index *record.Index, runs []record.Run,
 			return err
 		}
 		for _, session := range sessions {
-			if session.StartedAt.Before(filter.Since) || !filter.Until.IsZero() && !session.StartedAt.Before(filter.Until) {
+			if !filter.Contains(session.StartedAt) {
 				continue
 			}
 			fields := map[string]any{

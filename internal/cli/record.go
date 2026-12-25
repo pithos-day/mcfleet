@@ -63,12 +63,12 @@ func periodFlags(flags *flag.FlagSet) *period {
 	return &p
 }
 
-func (p *period) parse() (since, until time.Time, err error) {
+func (p *period) parse() (parsed record.Period, err error) {
 	now := time.Now()
-	if since, err = parseTime("since", p.since, now); err == nil {
-		until, err = parseTime("until", p.until, now)
+	if parsed.Since, err = parseTime("since", p.since, now); err == nil {
+		parsed.Until, err = parseTime("until", p.until, now)
 	}
-	return since, until, err
+	return parsed, err
 }
 
 // serverIDs は、対象のサーバーの ID を返す。
@@ -115,7 +115,7 @@ func setupRuns(flags *flag.FlagSet) runFunc {
 		if err != nil {
 			return err
 		}
-		since, until, err := when.parse()
+		within, err := when.parse()
 		if err != nil {
 			return err
 		}
@@ -124,7 +124,7 @@ func setupRuns(flags *flag.FlagSet) runFunc {
 			return err
 		}
 		defer index.Close()
-		runs, err := index.Runs(ctx, record.Filter{ServerIDs: ids, Since: since, Until: until})
+		runs, err := index.Runs(ctx, record.Filter{ServerIDs: ids, Period: within})
 		if err != nil {
 			return err
 		}
@@ -307,7 +307,7 @@ func setupEvents(flags *flag.FlagSet) runFunc {
 		} else {
 			view.filter.ExceptType = "totals" // 途中経過が並ぶと、ほかの出来事が埋もれる
 		}
-		if view.filter.Since, view.filter.Until, err = when.parse(); err != nil {
+		if view.filter.Period, err = when.parse(); err != nil {
 			return err
 		}
 		if err := view.show(ctx); err != nil || !*follow {
@@ -561,7 +561,7 @@ func setupReport(flags *flag.FlagSet) runFunc {
 		if err != nil {
 			return err
 		}
-		since, until, err := options.when.parse()
+		within, err := options.when.parse()
 		if err != nil {
 			return err
 		}
@@ -570,7 +570,7 @@ func setupReport(flags *flag.FlagSet) runFunc {
 			return err
 		}
 		defer index.Close()
-		runs, err := index.Runs(ctx, record.Filter{ServerIDs: ids, Since: since, Until: until})
+		runs, err := index.Runs(ctx, record.Filter{ServerIDs: ids, Period: within})
 		if err != nil {
 			return err
 		}
