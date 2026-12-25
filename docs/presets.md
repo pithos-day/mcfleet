@@ -36,7 +36,7 @@ version = "26.4.1"
 loader = "paper"
 build = 90
 plugins = ["~/jars/example.jar"]
-log4mc = "0.1.0"
+log4mc = "0.2.0"
 java_args = ["-XX:+UseZGC"]
 stop_timeout_sec = 60
 memory = { min = "1G", max = "4G" }
@@ -88,7 +88,7 @@ commands = ["time set noon"]
 
 ### log4mc
 
-`log4mc = "0.1.0"` のように版を指定すると、GitHub のリリースから jar を取得して入れる。組み込みの `paper` では、はじめから指定してある。
+`log4mc = "0.2.0"` のように版を指定すると、GitHub のリリースから jar を取得して入れる。組み込みの `paper` では、はじめから指定してある。
 
 - 使えるのは、mcfleet に SHA-256 を登録してある版だけ。配布元で中身が差し替えられていれば、使わずに失敗する。`latest` は指定できない。
 - 新しい版は、mcfleet を更新すると使えるようになる。既にあるサーバーには、`preset apply` で入れる。
@@ -131,7 +131,7 @@ extends = "paper-vanilla"
 | `retention.keep_runs` | `0` | `log prune` で残す起動回の数。0 は無制限 |
 | `metrics` | `[]` | 独自の集計項目 |
 
-出来事の種類: `death`、`advancement`、`chat`、`block_break`、`block_place`、`craft`、`consume`、`kill`、`damage`、`world_change`、`respawn`、`enchant`、`anvil`、`grindstone`、`attack`、`shoot`、`interact`、`item_pickup`、`item_drop`、`inventory_change`、`container`。参加と退出は、いつも記録する。
+出来事の種類: `death`、`advancement`、`chat`、`block_break`、`block_place`、`explosion`、`block_burn`、`entity_block_break`、`craft`、`consume`、`kill`、`damage`、`world_change`、`respawn`、`enchant`、`anvil`、`grindstone`、`attack`、`shoot`、`interact`、`item_pickup`、`item_drop`、`inventory_change`、`container`。参加と退出は、いつも記録する。`explosion`（爆発）、`block_burn`（延焼）、`entity_block_break`（モブや飛び道具）は、プレイヤーが直接壊していないブロックの記録で、log4mc 0.2.0 以降で使える。
 
 `events` と `samples` を切った起動回では、関係する集計が 0 ではなく「記録なし」になる。
 

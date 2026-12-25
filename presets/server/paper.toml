@@ -3,5 +3,5 @@ log_preset = "standard"
 
 version = "latest"
 loader = "paper"
-log4mc = "0.1.0"      # false なら入れない
+log4mc = "0.2.0"      # false なら入れない
 memory = { min = "1G", max = "3G" }

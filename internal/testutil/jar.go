@@ -43,6 +43,6 @@ func FakeLog4mc() []byte { return jarBytes(map[string]string{"plugin.yml": "name
 func useFakeLog4mc() {
 	jar := FakeLog4mc()
 	sum := sha256.Sum256(jar)
-	log4mc.Releases = map[string]log4mc.Release{"0.1.0": {Size: int64(len(jar)), SHA256: hex.EncodeToString(sum[:])}}
+	log4mc.Releases = map[string]log4mc.Release{"0.2.0": {Size: int64(len(jar)), SHA256: hex.EncodeToString(sum[:])}}
 	log4mc.BaseURL = os.Getenv(envLog4mc)
 }

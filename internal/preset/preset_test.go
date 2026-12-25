@@ -207,6 +207,7 @@ func TestLogPreset(t *testing.T) {
 [events]
 chat = true
 inventory_change = false
+explosion = false
 [tracks]
 interval_ticks = 0
 [[metrics]]
@@ -220,7 +221,7 @@ agg = "count"`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !log.Events["chat"] || log.Events["inventory_change"] || !log.Events["death"] || log.Tracks.IntervalTicks != 0 {
+	if !log.Events["chat"] || log.Events["inventory_change"] || log.Events["explosion"] || !log.Events["block_burn"] || !log.Events["death"] || log.Tracks.IntervalTicks != 0 {
 		t.Errorf("合成した設定が正しくない: %+v", log)
 	}
 	equal(t, "metrics", log.Metrics, []Metric{{

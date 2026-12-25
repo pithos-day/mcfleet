@@ -10,6 +10,10 @@
 - `mcfleet --version` で、mcfleet の版を表示する。
 - サーバーのポートを指定できる。`create` と `clone` では `--port`、作成済みのサーバーでは `mcfleet port <名前> <番号>` を使う。
 
+### Changed
+
+- `paper` プリセットで入れる log4mc を 0.2.0 に更新。爆発（`explosion`）、延焼（`block_burn`）、モブに壊されたブロック（`entity_block_break`）と、死亡時に落とした物（`death` の `drops`）も記録する。増えた3種類は、ログ用プリセットの `events` でオフにできる。作成済みのサーバーには `preset apply` で入れる。
+
 ## [0.1.0] - 2026-12-26
 
 最初のリリース。Linux で動く。Minecraft 26.4.1 のバニラと Paper（ビルド 90）で動作を確認した。

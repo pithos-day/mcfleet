@@ -29,6 +29,7 @@ type Release struct {
 // 版を足すときは、公開された jar が、そのタグのソースから作ったものと同じかを確かめること。
 var Releases = map[string]Release{
 	"0.1.0": {107477, "a072b68b5c772f6faa252d3cdbe9b27e1d0f0298947a34c190fae826df2a96dc"},
+	"0.2.0": {112062, "ca8fd0917af9f9dc25046a769bde1f58d442c134ce6b728c599201bc2d7dc78a"},
 }
 
 // BaseURL は、版ごとのフォルダが並ぶ場所。自動テストでは差し替える。

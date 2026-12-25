@@ -116,7 +116,8 @@ var BuiltinMetrics = []Metric{
 // 参加と退出（session）は集計に必ず要るので、選べる項目には含めない。
 var eventDefaults = map[string]bool{
 	"death": true, "advancement": true, "chat": false,
-	"block_break": true, "block_place": true, "craft": true, "consume": true, "kill": true,
+	"block_break": true, "block_place": true, "explosion": true, "block_burn": true, "entity_block_break": true,
+	"craft": true, "consume": true, "kill": true,
 	"damage": true, "world_change": true, "respawn": true,
 	"enchant": true, "anvil": true, "grindstone": true, "attack": true, "shoot": true, "interact": true,
 	"item_pickup": true, "item_drop": true, "inventory_change": true, "container": true,
