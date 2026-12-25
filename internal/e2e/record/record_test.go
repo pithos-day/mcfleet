@@ -359,6 +359,7 @@ func TestPrune(t *testing.T) {
 	if output := f.Must("log", "prune", "a"); !strings.Contains(output, "削除する起動回はありません") {
 		t.Errorf("keep_runs = 0 なのに消そうとした: %s", output)
 	}
+	f.Misuse("--keep には 1 以上の整数", "log", "prune", "a", "--keep", "0", "--yes")
 	f.Fails("--yes", "log", "prune", "a", "--keep", "1") // 端末でなければ、--yes が要る
 	if len(ids()) != 3 {
 		t.Error("確認の前に消した")

@@ -34,11 +34,12 @@ func setupRebuild(*flag.FlagSet) runFunc {
 
 func setupPrune(flags *flag.FlagSet) runFunc {
 	selected := targetFlags(flags)
-	keep := flags.Int("keep", 0, "")
+	keepText := flags.String("keep", "", "")
 	yes := flags.Bool("yes", false, "")
 	return func(ctx context.Context, args []string) error {
-		if *keep < 0 {
-			return usagef("--keep には 1 以上の整数を指定してください")
+		keep, err := optionalPositive("keep", *keepText)
+		if err != nil {
+			return err
 		}
 		names, err := selected.names(args)
 		if err != nil {
@@ -51,7 +52,7 @@ func setupPrune(flags *flag.FlagSet) runFunc {
 			if err != nil {
 				return err
 			}
-			ids, err := fleet.StaleRuns(srv, *keep)
+			ids, err := fleet.StaleRuns(srv, keep)
 			if err != nil {
 				return err
 			}

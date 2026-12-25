@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/pithos-day/mcfleet/internal/config"
@@ -64,12 +63,9 @@ const maxCount = 1000
 
 // parseCount は --count の値を読む。省略されていれば 0 を返す。
 func parseCount(text string) (int, error) {
-	if text == "" {
-		return 0, nil
-	}
-	count, err := strconv.Atoi(text)
-	if err != nil || strconv.Itoa(count) != text || count < 1 {
-		return 0, usagef("--count には 1 以上の整数を指定してください")
+	count, err := optionalPositive("count", text)
+	if err != nil {
+		return 0, err
 	}
 	if count > maxCount {
 		return 0, usagef("--count は %d 以下で指定してください", maxCount)

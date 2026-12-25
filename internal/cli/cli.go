@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 
@@ -184,6 +185,18 @@ func one(args []string, label string) (string, error) {
 		return "", usagef("%sを1つ指定してください", label)
 	}
 	return args[0], nil
+}
+
+// optionalPositive は、1 以上の整数を取るオプション --name の値を読む。省略されていれば 0 を返す。
+func optionalPositive(name, text string) (int, error) {
+	if text == "" {
+		return 0, nil
+	}
+	number, err := strconv.Atoi(text)
+	if err != nil || strconv.Itoa(number) != text || number < 1 {
+		return 0, usagef("--%s には 1 以上の整数を指定してください", name)
+	}
+	return number, nil
 }
 
 // listFlag は、繰り返し指定できるオプション。
