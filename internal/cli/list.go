@@ -109,19 +109,30 @@ func setupList(flags *flag.FlagSet) runFunc {
 	}
 }
 
-func listRow(e overviewJSON) []string {
-	players, memory, cpu, uptime := "-", "-", "-", "-"
+// overviewText は、list と info に共通の、表示用に直した値。分からない値は「-」。
+type overviewText struct{ players, memory, cpu, uptime, version string }
+
+func formatOverview(e overviewJSON) overviewText {
+	text := overviewText{
+		players: "-", memory: "-", cpu: "-", uptime: "-",
+		version: targetLabel(mcversion.Target{Loader: e.Loader, Version: e.Version, Build: e.Build}),
+	}
 	if e.Players != nil {
-		players = fmt.Sprintf("%d/%d", e.Players.Online, e.Players.Max)
+		text.players = fmt.Sprintf("%d/%d", e.Players.Online, e.Players.Max)
 	}
 	if e.PID != 0 {
-		memory = sys.FormatBytes(e.MemoryBytes)
-		cpu = fmt.Sprintf("%.0f%%", e.CPUPercent)
-		uptime = formatDuration(time.Duration(e.UptimeSeconds) * time.Second)
+		text.memory = sys.FormatBytes(e.MemoryBytes)
+		text.cpu = fmt.Sprintf("%.0f%%", e.CPUPercent)
+		text.uptime = formatDuration(time.Duration(e.UptimeSeconds) * time.Second)
 	}
+	return text
+}
+
+func listRow(e overviewJSON) []string {
+	text := formatOverview(e)
 	return []string{
-		e.Name, string(e.State), fmt.Sprint(e.Ports.Game), players, memory, cpu, uptime,
-		targetLabel(mcversion.Target{Loader: e.Loader, Version: e.Version, Build: e.Build}), e.Preset, strings.Join(e.Tags, ","),
+		e.Name, string(e.State), fmt.Sprint(e.Ports.Game), text.players, text.memory, text.cpu, text.uptime,
+		text.version, e.Preset, strings.Join(e.Tags, ","),
 	}
 }
 
@@ -226,12 +237,12 @@ func describeRecorder(status *record.Status) string {
 }
 
 func printInfo(info infoJSON) {
-	row := listRow(info.overviewJSON)
+	text := formatOverview(info.overviewJSON)
 	seed := info.Seed
 	if seed == "" {
 		seed = "初回起動まで不明"
 	}
-	players := row[3]
+	players := text.players
 	if info.Players != nil && len(info.Players.Names) > 0 {
 		players += "（" + strings.Join(info.Players.Names, "、") + "）"
 	}
@@ -239,14 +250,14 @@ func printInfo(info infoJSON) {
 	for _, line := range [][2]string{
 		{"名前", info.Name},
 		{"ID", info.ID},
-		{"状態", row[1]},
+		{"状態", string(info.State)},
 		{"接続先", server.Address(info.Ports.Game)},
 		{"RCON", server.Address(info.Ports.RCON)},
 		{"人数", players},
-		{"メモリ", fmt.Sprintf("%s（設定 %s〜%s）", row[4], memory.Min, memory.Max)},
-		{"CPU", row[5]},
-		{"稼働時間", row[6]},
-		{"版", row[7]},
+		{"メモリ", fmt.Sprintf("%s（設定 %s〜%s）", text.memory, memory.Min, memory.Max)},
+		{"CPU", text.cpu},
+		{"稼働時間", text.uptime},
+		{"版", text.version},
 		{"シード値", seed},
 		{"プリセット", fmt.Sprintf("%s（ログ用: %s）", info.Preset, info.LogPreset)},
 		{"タグ", strings.Join(info.Tags, "、")},
