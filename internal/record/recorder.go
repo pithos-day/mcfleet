@@ -80,8 +80,12 @@ type Status struct {
 	LastError      string    `json:"lastError"`
 }
 
-// StateClosed は、最後まで書いて正常に終わったことを示す。
-const StateClosed = "closed"
+// Status の State の値。
+const (
+	StateRecording = "recording"
+	StateClosed    = "closed" // 最後まで書いて正常に終わった
+	StateFailed    = "failed" // 記録を続けられない
+)
 
 // ReadStatus は recorder.json を読む。log4mc が動いていない起動回では nil を返す。
 func ReadStatus(srv server.Server, runID string) (*Status, error) {

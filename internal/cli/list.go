@@ -229,7 +229,7 @@ func describeRecorder(status *record.Status) string {
 	if status == nil {
 		return "なし（log4mc が動いていません）"
 	}
-	state := map[string]string{"recording": "記録中", record.StateClosed: "完了", "failed": "失敗"}[status.State]
+	state := map[string]string{record.StateRecording: "記録中", record.StateClosed: "完了", record.StateFailed: "失敗"}[status.State]
 	text := fmt.Sprintf("log4mc %s、%s（出来事 %d、状態 %d、動き %d 行）", status.PluginVersion, cmp.Or(state, status.State),
 		status.Written.Events, status.Written.Samples, status.Written.Tracks)
 	if status.LastError != "" {

@@ -201,7 +201,7 @@ func (s *supervisor) checkRecorder() {
 		s.addWarning("log4mc の状態を読めません: %v", err)
 	case status == nil:
 		s.addWarning("log4mc が入っていますが、記録が始まっていません。mcfleet logs %s で確認してください", s.srv.Name)
-	case status.State == "failed":
+	case status.State == record.StateFailed:
 		s.addWarning("log4mc が記録に失敗しました: %s", status.LastError)
 	}
 }
