@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/pithos-day/mcfleet/internal/config"
@@ -59,16 +60,27 @@ func checkTags(tags []string) error {
 	return nil
 }
 
-// numbered は <接頭辞>-1 から始まる名前を返す。count が空なら、名前をそのまま使う。
-func numbered(name, count string) ([]string, error) {
-	if count == "" {
+// parseCount は --count の値を読む。省略されていれば 0 を返す。
+func parseCount(text string) (int, error) {
+	if text == "" {
+		return 0, nil
+	}
+	count, err := strconv.Atoi(text)
+	if err != nil || strconv.Itoa(count) != text || count < 1 {
+		return 0, usagef("--count には 1 以上の整数を指定してください")
+	}
+	return count, nil
+}
+
+// numbered は <接頭辞>-1 から始まる count 個の名前を返す。count が 0 なら、名前をそのまま使う。
+func numbered(name string, count int) ([]string, error) {
+	if count == 0 {
 		return []string{name}, nil
 	}
-	n, err := positive("count", count)
-	if err != nil {
-		return nil, err
+	if count > 1000 {
+		return nil, errors.New("--count は 1000 以下で指定してください")
 	}
-	names := make([]string, n)
+	names := make([]string, count)
 	for i := range names {
 		names[i] = fmt.Sprintf("%s-%d", name, i+1)
 	}
@@ -80,9 +92,13 @@ func (o createOptions) specs(name string) ([]server.Spec, error) {
 	if err := checkTags(o.tags); err != nil {
 		return nil, err
 	}
+	count, err := parseCount(o.count)
+	if err != nil {
+		return nil, err
+	}
 	var seeds []string
 	if o.seeds != "" {
-		if o.count != "" {
+		if count != 0 {
 			return nil, usagef("--count と --seeds は同時に指定できません")
 		}
 		seeds = strings.Split(o.seeds, ",")
@@ -91,9 +107,9 @@ func (o createOptions) specs(name string) ([]server.Spec, error) {
 				return nil, usagef("--seeds に空の値があります")
 			}
 		}
-		o.count = fmt.Sprint(len(seeds))
+		count = len(seeds)
 	}
-	names, err := numbered(name, o.count)
+	names, err := numbered(name, count)
 	if err != nil {
 		return nil, err
 	}
@@ -201,15 +217,4 @@ func setupCreate(flags *flag.FlagSet) runFunc {
 			return fmt.Sprintf("%s: 作成しました（%s、ポート %d、シード値 %s）", name, target, result.Ports.Game, seed)
 		})
 	}
-}
-
-func positive(name, text string) (int, error) {
-	var number int
-	if _, err := fmt.Sscanf(text, "%d", &number); err != nil || fmt.Sprint(number) != text || number < 1 {
-		return 0, usagef("--%s には 1 以上の整数を指定してください", name)
-	}
-	if number > 1000 && name == "count" {
-		return 0, errors.New("--count は 1000 以下で指定してください")
-	}
-	return number, nil
 }

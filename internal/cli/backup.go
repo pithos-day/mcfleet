@@ -191,7 +191,11 @@ func setupClone(flags *flag.FlagSet) runFunc {
 		if err != nil {
 			return err
 		}
-		names, err := numbered(args[1], *count)
+		copies, err := parseCount(*count)
+		if err != nil {
+			return err
+		}
+		names, err := numbered(args[1], copies)
 		if err != nil {
 			return err
 		}
