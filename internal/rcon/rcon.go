@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -170,6 +171,11 @@ func (c *Client) exec(command string) (string, error) {
 	}
 }
 
+var colorPattern = regexp.MustCompile(`§[0-9A-FK-ORXa-fk-orx]`)
+
+// StripColors は、Paper やプラグインの返答に付く、色と書体の指定（§a など）を取り除く。
+func StripColors(reply string) string { return colorPattern.ReplaceAllLiteralString(reply, "") }
+
 // failures は、失敗したときの返答の始まり。成功と失敗は、本文でしか見分けられない。
 // 途中に含まれるかどうかで見ると、data get などが返す文字列（看板の文など）と取り違える。
 var failures = []string{
@@ -189,6 +195,7 @@ var failures = []string{
 // Failed は、返答がコマンドの失敗を示しているかを返す。
 // すべての失敗を見分けられるわけではない。「Nothing changed.」のように、既に望んだ状態だった場合は失敗とみなさない。
 func Failed(reply string) bool {
+	reply = StripColors(reply)
 	return strings.HasSuffix(reply, "<--[HERE]") ||
 		slices.ContainsFunc(failures, func(text string) bool { return strings.HasPrefix(reply, text) })
 }

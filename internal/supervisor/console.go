@@ -15,7 +15,11 @@ import (
 const lastLineCount = 20
 
 // サーバー自身が出す行だけに一致させる。チャットは「<名前> 本文」の形なので、一致しない。
-const prefix = `^\[[0-9:]+\] \[[^\]]+\]: `
+// 行頭は、バニラが「[時刻] [スレッド/INFO]: 」、Paper が「[時刻 INFO]: 」。
+const prefix = `^\[[0-9:]+(?:\] \[[^\]]+| [A-Z]+)\]: `
+
+// ansiPattern は、文字の色を変える制御文字。Paper は行をまたいで出すことがあり、行頭の判定の邪魔になる。
+var ansiPattern = regexp.MustCompile(`\x1b\[[0-9;]*m`)
 
 var (
 	donePattern  = regexp.MustCompile(prefix + `Done \(`)
@@ -56,6 +60,7 @@ func (c *console) consume(output io.Reader) {
 		line, err := reader.ReadString('\n')
 		if line != "" {
 			line = strings.ToValidUTF8(strings.TrimRight(line, "\r\n"), "\uFFFD")
+			line = ansiPattern.ReplaceAllLiteralString(line, "")
 			c.write(line)
 			done = done || donePattern.MatchString(line)
 			rcon = rcon || rconPattern.MatchString(line)

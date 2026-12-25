@@ -114,7 +114,7 @@ func TestValidation(t *testing.T) {
 		{`stop_timeout_sec = "60"`, []string{"x.toml: stop_timeout_sec: 整数"}},
 		{"java_args = [1]", []string{"x.toml: java_args.1: 文字列"}},
 		{`java_args = ["-Xmx1G"]`, []string{"java_args.1: メモリは memory"}},
-		{`loader = "fabric"`, []string{"x.toml: loader: ", "vanilla"}},
+		{`loader = "fabric"`, []string{"x.toml: loader: ", "vanilla", "paper"}},
 		{`memory = { min = "4G", max = "1G" }`, []string{"x.toml: memory: ", "以下"}},
 		{`memory = "4G"`, []string{"x.toml: memory: 表"}},
 		{`restart = { policy = "on-failure" }`, []string{"x.toml: restart.max_retries: ", "必須"}},

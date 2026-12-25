@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/pithos-day/mcfleet/internal/fleet"
+	"github.com/pithos-day/mcfleet/internal/mcversion"
 	"github.com/pithos-day/mcfleet/internal/server"
 	"github.com/pithos-day/mcfleet/internal/supervisor"
 	"github.com/pithos-day/mcfleet/internal/sys"
@@ -30,7 +31,9 @@ type overviewJSON struct {
 	MemoryBytes   int64               `json:"memoryBytes"`
 	CPUPercent    float64             `json:"cpuPercent"`
 	UptimeSeconds int64               `json:"uptimeSeconds"`
+	Loader        string              `json:"loader"`
 	Version       string              `json:"version"`
+	Build         int                 `json:"build,omitempty"`
 	Preset        string              `json:"preset"`
 	Tags          []string            `json:"tags"`
 	Error         string              `json:"error,omitempty"`
@@ -40,7 +43,7 @@ func toJSON(o fleet.Overview) overviewJSON {
 	result := overviewJSON{
 		Name: o.Server.Name, ID: o.Server.ID, State: o.Status.State, Ports: o.Server.Ports,
 		Players: o.Status.Players, MemoryBytes: o.Memory, CPUPercent: o.CPU,
-		Version: o.Settings.Server.Version, Preset: o.Server.Preset, Tags: o.Server.Tags,
+		Loader: o.Settings.Server.Loader, Version: o.Settings.Server.Version, Build: o.Settings.Server.Build, Preset: o.Server.Preset, Tags: o.Server.Tags,
 	}
 	if o.Err != nil {
 		result.Error = o.Err.Error()
@@ -51,6 +54,16 @@ func toJSON(o fleet.Overview) overviewJSON {
 	}
 	return result
 }
+
+// targetLabel は、一覧に出す短い版の名前を返す。
+func targetLabel(target mcversion.Target) string {
+	if target.Loader == mcversion.Paper {
+		return fmt.Sprintf("%s paper-%d", target.Version, target.Build)
+	}
+	return target.Version
+}
+
+func versionLabel(settings server.Settings) string { return targetLabel(settings.Target()) }
 
 func formatDuration(d time.Duration) string {
 	seconds := int64(d.Seconds())
@@ -106,7 +119,7 @@ func listRow(e overviewJSON) []string {
 	}
 	return []string{
 		e.Name, string(e.State), fmt.Sprint(e.Ports.Game), players, memory, cpu, uptime,
-		e.Version, e.Preset, strings.Join(e.Tags, ","),
+		targetLabel(mcversion.Target{Loader: e.Loader, Version: e.Version, Build: e.Build}), e.Preset, strings.Join(e.Tags, ","),
 	}
 }
 
@@ -210,7 +223,7 @@ func printInfo(info infoJSON) {
 		{"メモリ", fmt.Sprintf("%s（設定 %s〜%s）", row[4], memory.Min, memory.Max)},
 		{"CPU", row[5]},
 		{"稼働時間", row[6]},
-		{"版", info.Version},
+		{"版", row[7]},
 		{"シード値", seed},
 		{"プリセット", fmt.Sprintf("%s（ログ用: %s）", info.Preset, info.LogPreset)},
 		{"タグ", strings.Join(info.Tags, "、")},

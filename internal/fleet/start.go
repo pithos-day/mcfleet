@@ -118,7 +118,7 @@ func launch(ctx context.Context, srv server.Server, cfg config.Config, force boo
 	if err != nil {
 		return false, err
 	}
-	version, err := mcversion.Ensure(ctx, settings.Server.Version, cfg, progress)
+	version, err := mcversion.Ensure(ctx, settings.Target(), cfg, progress)
 	if err != nil {
 		return false, err
 	}

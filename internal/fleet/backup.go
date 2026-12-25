@@ -236,9 +236,10 @@ func Restore(
 		if err != nil {
 			return err
 		}
-		if backup.Version != settings.Server.Version && !force {
-			return fmt.Errorf("版が違います（バックアップ %s、サーバー %s）。古い版で新しいワールドを開くと壊れることがあります。それでも復元するときは --force を付けてください",
-				backup.Version, settings.Server.Version)
+		from, to := backup.Settings.Target(), settings.Target()
+		if (from.Version != to.Version || from.Loader != to.Loader) && !force {
+			return fmt.Errorf("版か種類が違います（バックアップ: %s、サーバー: %s）。古い版で新しいワールドを開くと壊れることがあります。それでも復元するときは --force を付けてください",
+				from, to)
 		}
 		world := srv.WorldDir()
 		if sys.Exists(world) {

@@ -6,6 +6,7 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/pithos-day/mcfleet/internal/preset"
 	"github.com/pithos-day/mcfleet/internal/server"
 )
 
@@ -18,10 +19,29 @@ type Change struct {
 	Blocked string `json:"blocked,omitempty"`
 }
 
+// pin は、latest を今の値に読み替える。作成時に固定した版とビルドは、latest を満たしている。
+func pin(current, desired server.Settings) server.Settings {
+	if desired.Server.Version == "latest" {
+		desired.Server.Version = current.Server.Version
+	}
+	if desired.Server.Build == 0 && desired.Server.Version == current.Server.Version && desired.Server.Loader == current.Server.Loader {
+		desired.Server.Build = current.Server.Build
+	}
+	return desired
+}
+
 // settle は、作成後に変えられない項目を今の値に戻し、適用できる形にする。
 func settle(srv server.Server, current, desired server.Settings) server.Settings {
+	desired = pin(current, desired)
+	// 同じ版の中でなら、Paper のビルドは変えられる
+	if desired.Server.Loader != current.Server.Loader || desired.Server.Version != current.Server.Version {
+		desired.Server.Build = current.Server.Build
+	}
 	desired.Server.Version = current.Server.Version
 	desired.Server.Loader = current.Server.Loader
+	if current.Server.Loader != preset.LoaderPaper {
+		desired.Server.Plugins = nil
+	}
 	desired.Server.World = current.Server.World
 	if srv.InitDone {
 		desired.Server.Init = current.Server.Init
@@ -63,9 +83,7 @@ func flattenJSON(flat map[string]string, prefix string, data []byte) error {
 
 // Diff は、今の設定と、プリセットから解決し直した設定の違いを返す。
 func Diff(srv server.Server, current, desired server.Settings) ([]Change, error) {
-	if desired.Server.Version == "latest" {
-		desired.Server.Version = current.Server.Version // 作成時に固定した版は、latest を満たしている
-	}
+	desired = pin(current, desired)
 	var flats [3]map[string]string
 	for i, settings := range []server.Settings{current, desired, settle(srv, current, desired)} {
 		var err error
@@ -94,7 +112,7 @@ func Diff(srv server.Server, current, desired server.Settings) ([]Change, error)
 }
 
 // Apply は、適用できる項目だけを今の設定に反映する。次の起動から効く。
-func Apply(ctx context.Context, srv server.Server, preset string, desired server.Settings, progress Progress) error {
+func Apply(ctx context.Context, srv server.Server, presetName string, desired server.Settings, progress Progress) error {
 	held, err := lock(ctx, srv, progress)
 	if err != nil {
 		return err
@@ -111,11 +129,18 @@ func Apply(ctx context.Context, srv server.Server, preset string, desired server
 			removed = append(removed, key) // 消した行には、サーバーが起動時に既定値を書く
 		}
 	}
+	// 元のファイルがなければここで失敗し、設定は変わらない。中身だけが新しくなったプラグインも、ここで入れ直す
+	if err := server.InstallFiles(ctx, srv.DataDir(), applied.Server); err != nil {
+		return err
+	}
+	if err := server.RemoveStalePlugins(srv.DataDir(), current.Server.Plugins, applied.Server.Plugins); err != nil {
+		return err
+	}
 	if err := srv.SaveSettings(applied); err != nil {
 		return err
 	}
 	srv, err = srv.Update(ctx, func(record *server.Record) {
-		record.Preset = preset
+		record.Preset = presetName
 		// ゲーム内で登録した人は残し、プリセットにいる人を次の起動の前に足す
 		record.PlayersPending = !applied.Server.Players.Empty()
 	})

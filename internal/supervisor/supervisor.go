@@ -129,9 +129,9 @@ func (s *supervisor) prepare() (server.Run, *exec.Cmd, error) {
 	if err != nil {
 		return run, nil, err
 	}
-	version, ok := mcversion.Find(settings.Server.Version)
+	version, ok := mcversion.Find(settings.Target().ID())
 	if !ok {
-		return run, nil, fmt.Errorf("サーバー本体 %s がありません", settings.Server.Version)
+		return run, nil, fmt.Errorf("サーバー本体がありません（%s）", settings.Target())
 	}
 	java, err := mcversion.SelectJava(cfg, version.JavaMajor)
 	if err != nil {
@@ -158,7 +158,7 @@ func (s *supervisor) prepare() (server.Run, *exec.Cmd, error) {
 	now := time.Now()
 	run = server.Run{
 		Schema: 1, ID: server.NewRunID(now), ServerID: srv.ID, ServerName: srv.Name, StartedAt: now,
-		Version: version.ID, Seed: srv.Seed, Java: java, Supervisor: self, Socket: sys.SocketPath(srv.ID),
+		Loader: version.Loader, Version: version.Version, Build: version.Build, Seed: srv.Seed, Java: java, Supervisor: self, Socket: sys.SocketPath(srv.ID),
 		Settings: settings, Warnings: []string{},
 	}
 	if err := os.MkdirAll(srv.RunDir(run.ID), 0o755); err != nil {
@@ -168,8 +168,12 @@ func (s *supervisor) prepare() (server.Run, *exec.Cmd, error) {
 		"-Xms" + settings.Server.Memory.Min, "-Xmx" + settings.Server.Memory.Max,
 		"-Dfile.encoding=UTF-8", "-Dstdout.encoding=UTF-8", "-Dstderr.encoding=UTF-8",
 	}
+	if version.Loader == mcversion.Paper {
+		// 端末ではないので、行の編集と色付けをさせない
+		args = append(args, "-Dterminal.jline=false", "-Dterminal.ansi=false")
+	}
 	args = append(args, settings.Server.JavaArgs...)
-	args = append(args, "-DbundlerRepoDir="+sys.BundlerDir(), "-jar", mcversion.JarPath(version.ID), "nogui")
+	args = append(args, "-DbundlerRepoDir="+version.LibraryDir(), "-jar", mcversion.JarPath(version.ID), "nogui")
 	cmd := exec.Command(java.Path, args...)
 	cmd.Dir = srv.DataDir()
 	// 監視プロセスのグループに送られたシグナルを Java が直接受けると、RCON での停止を待たずに終わってしまう

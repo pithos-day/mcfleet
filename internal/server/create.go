@@ -101,6 +101,9 @@ func Create(ctx context.Context, spec Spec, cfg config.Config) (Server, error) {
 		record.Seed = randomSeed()
 	}
 	return Install(ctx, spec.Name, cfg, record, spec.Settings, func(data string) error {
+		if err := InstallFiles(ctx, data, spec.Settings.Server); err != nil {
+			return err
+		}
 		if world.From == "" {
 			return nil
 		}

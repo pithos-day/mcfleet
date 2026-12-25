@@ -8,6 +8,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -24,11 +25,13 @@ func FakeJava(args []string) {
 			defines[key] = value
 		}
 	}
-	if main, ok := defines["bundlerMainClass"]; ok && main == "" {
+	main, noMain := defines["bundlerMainClass"]
+	if noMain && main == "" || defines["paperclip.patchonly"] == "true" {
 		file, _ := os.OpenFile(filepath.Join(defines["bundlerRepoDir"], "extracted.log"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
 		file.WriteString("x")
 		return
 	}
+	fakePaper = slices.ContainsFunc(args, func(arg string) bool { return strings.Contains(arg, "/jars/paper-") })
 	newFakeServer(defines).run()
 }
 
@@ -59,7 +62,15 @@ func newFakeServer(defines map[string]string) *fakeServer {
 	return s
 }
 
+// fakePaper は、Paper の代役として動いているかどうか。
+var fakePaper bool
+
 func fakeLog(format string, args ...any) {
+	if fakePaper {
+		// 本物は、前の行の色を戻す制御文字を、次の行の先頭に出すことがある
+		fmt.Printf("\x1b[m[%s INFO]: %s\n", time.Now().Format("15:04:05"), fmt.Sprintf(format, args...))
+		return
+	}
 	fmt.Printf("[%s] [Server thread/INFO]: %s\n", time.Now().Format("15:04:05"), fmt.Sprintf(format, args...))
 }
 
@@ -91,14 +102,20 @@ func (s *fakeServer) run() {
 	if _, err := net.Listen("tcp", "127.0.0.1:"+s.properties["server-port"]); err != nil {
 		os.Exit(1)
 	}
-	// 本物と同じく、Done の後に少し遅れて RCON が使えるようになる
-	fakeLog(`Done (0.123s)! For help, type "help"`)
-	time.Sleep(50 * time.Millisecond)
+	// 本物と同じく、バニラは Done の後に RCON が、Paper は RCON の後に Done が出る
+	if !fakePaper {
+		fakeLog(`Done (0.123s)! For help, type "help"`)
+		time.Sleep(50 * time.Millisecond)
+	}
 	listener, err := net.Listen("tcp", "127.0.0.1:"+s.properties["rcon.port"])
 	if err != nil {
 		os.Exit(1)
 	}
 	fakeLog("RCON running on 127.0.0.1:%s", s.properties["rcon.port"])
+	if fakePaper {
+		time.Sleep(50 * time.Millisecond)
+		fakeLog(`Done (0.123s)! For help, type "help"`)
+	}
 	if s.defines["fake.crashAfter"] != "" {
 		time.AfterFunc(100*time.Millisecond, func() { os.Exit(7) })
 	}
@@ -187,6 +204,9 @@ func (s *fakeServer) command(line string) string {
 	case "init":
 		s.state.Commands = append(s.state.Commands, rest)
 		return "ok"
+	case "plugins":
+		jars, _ := filepath.Glob("plugins/*.jar")
+		return "§a" + strings.Join(jars, ",")
 	case "history":
 		return strings.Join(s.state.Commands, ",")
 	case "save-off", "save-on":
@@ -206,7 +226,11 @@ func (s *fakeServer) command(line string) string {
 	case "stop":
 		if s.defines["fake.ignoreStop"] == "" {
 			time.AfterFunc(50*time.Millisecond, func() {
-				fakeLog("Stopping the server")
+				if fakePaper {
+					fakeLog("Stopping server")
+				} else {
+					fakeLog("Stopping the server")
+				}
 				s.save()
 				os.Exit(0)
 			})

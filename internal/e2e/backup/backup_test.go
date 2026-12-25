@@ -217,6 +217,6 @@ func TestRestoreVersionMismatch(t *testing.T) {
 	f.Must("backup", "create", "a")
 	f.Must("remove", "a", "--yes")
 	f.Must("create", "a", "--set", "version=26.4")
-	f.Fails("版が違います", "backup", "restore", "a", "--yes")
+	f.Fails("版か種類が違います", "backup", "restore", "a", "--yes")
 	f.Must("backup", "restore", "a", "--yes", "--force")
 }

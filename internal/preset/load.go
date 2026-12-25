@@ -176,6 +176,17 @@ func resolveServer(layer schema.Table, path string) (Server, string, error) {
 	if settings.HeapMin() > settings.HeapMax() {
 		return settings, "", fmt.Errorf("%s: memory: min（%s）は max（%s）以下で指定してください", path, settings.Memory.Min, settings.Memory.Max)
 	}
+	if settings.Loader != LoaderPaper && (settings.Build != 0 || len(settings.Plugins) > 0) {
+		return settings, "", fmt.Errorf(`%s: loader: build と plugins は、loader が "paper" のときだけ使えます`, path)
+	}
+	jars := map[string]string{}
+	for _, plugin := range settings.Plugins {
+		name := filepath.Base(plugin)
+		if other, ok := jars[name]; ok {
+			return settings, "", fmt.Errorf("%s: plugins: 同じファイル名の jar は入れられません（%s と %s）", path, other, plugin)
+		}
+		jars[name] = plugin
+	}
 	switch {
 	case settings.Restart.Policy == RestartNo:
 		settings.Restart.MaxRetries = 0

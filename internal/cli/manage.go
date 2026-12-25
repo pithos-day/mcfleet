@@ -50,10 +50,11 @@ func setupExec(flags *flag.FlagSet) runFunc {
 			return execResult{reply}, err
 		})
 		return report(outcomes, *asJSON, func(name string, result execResult) string {
+			reply := rcon.StripColors(result.Reply)
 			if len(names) == 1 {
-				return result.Reply
+				return reply
 			}
-			return name + ": " + result.Reply
+			return name + ": " + reply
 		})
 	}
 }

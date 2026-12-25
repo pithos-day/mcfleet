@@ -32,12 +32,13 @@ type backupJSON struct {
 	Kind      fleet.BackupKind `json:"kind"`
 	Live      bool             `json:"live"`
 	Size      int64            `json:"size"`
+	Loader    string           `json:"loader"`
 	Version   string           `json:"version"`
 	World     string           `json:"world"`
 }
 
 func summarize(b fleet.Backup) backupJSON {
-	return backupJSON{b.ServerName, b.ID, b.CreatedAt, b.Kind, b.Live, b.Size, b.Version, b.WorldDir()}
+	return backupJSON{b.ServerName, b.ID, b.CreatedAt, b.Kind, b.Live, b.Size, b.Settings.Server.Loader, b.Version, b.WorldDir()}
 }
 
 func setupBackupCreate(flags *flag.FlagSet) runFunc {
@@ -91,7 +92,7 @@ func setupBackupList(flags *flag.FlagSet) runFunc {
 					kind = "復元前の退避"
 				}
 				entries = append(entries, summarize(backup))
-				rows = append(rows, []string{name, backup.ID, kind, backup.Version, sys.FormatBytes(backup.Size)})
+				rows = append(rows, []string{name, backup.ID, kind, versionLabel(backup.Settings), sys.FormatBytes(backup.Size)})
 			}
 		}
 		if *asJSON {
@@ -201,7 +202,7 @@ func setupClone(flags *flag.FlagSet) runFunc {
 				return createResult{}, err
 			}
 			settings, err := created.Settings()
-			return createResult{created.ID, settings.Server.Version, created.Ports, created.Seed, created.Preset}, err
+			return newCreateResult(created, settings), err
 		})
 		return report(outcomes, *asJSON, func(name string, result createResult) string {
 			return fmt.Sprintf("%s: %s を複製しました（ポート %d）", name, source.Name, result.Ports.Game)

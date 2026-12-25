@@ -3,6 +3,7 @@ package testutil
 import (
 	"bytes"
 	"crypto/sha1"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -116,6 +117,7 @@ func NewFleet(t *testing.T) *Fleet {
 	site := httptest.NewServer(http.HandlerFunc(f.serve))
 	t.Cleanup(site.Close)
 	t.Setenv("MCFLEET_MANIFEST_URL", site.URL+"/manifest.json")
+	t.Setenv("MCFLEET_PAPER_URL", site.URL+"/paper")
 	return f
 }
 
@@ -153,6 +155,8 @@ func (f *Fleet) serve(w http.ResponseWriter, r *http.Request) {
 			})
 		}
 		json.NewEncoder(w).Encode(map[string]any{"latest": map[string]string{"release": "26.4.1"}, "versions": versions})
+	case strings.HasPrefix(r.URL.Path, "/paper/"):
+		servePaper(w, r, base)
 	case strings.HasSuffix(r.URL.Path, ".json"):
 		sum := sha1.Sum([]byte(fakeJar))
 		server := map[string]any{"url": base + "/server.jar", "sha1": hex.EncodeToString(sum[:]), "size": len(fakeJar)}
@@ -163,6 +167,33 @@ func (f *Fleet) serve(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		fmt.Fprint(w, f.jar)
+	}
+}
+
+// servePaper は、PaperMC の配布 API の代役。26.4.1 のビルド 89 と 90 だけを配る。
+func servePaper(w http.ResponseWriter, r *http.Request, base string) {
+	version := func(id string, builds ...int) map[string]any {
+		return map[string]any{
+			"version": map[string]any{
+				"id": id, "support": map[string]string{"status": "SUPPORTED"},
+				"java": map[string]any{"version": map[string]int{"minimum": 25}},
+			},
+			"builds": builds,
+		}
+	}
+	path := strings.TrimPrefix(r.URL.Path, "/paper/versions")
+	switch path {
+	case "":
+		json.NewEncoder(w).Encode(map[string]any{"versions": []any{version("26.5-rc-1", 1), version("26.4.1", 89, 90)}})
+	case "/26.4.1":
+		json.NewEncoder(w).Encode(version("26.4.1", 89, 90))
+	case "/26.4.1/builds/89", "/26.4.1/builds/90":
+		sum := sha256.Sum256([]byte(fakeJar))
+		json.NewEncoder(w).Encode(map[string]any{"channel": "BETA", "downloads": map[string]any{"server:default": map[string]any{
+			"url": base + "/paper.jar", "size": len(fakeJar), "checksums": map[string]string{"sha256": hex.EncodeToString(sum[:])},
+		}}})
+	default:
+		http.NotFound(w, r)
 	}
 }
 

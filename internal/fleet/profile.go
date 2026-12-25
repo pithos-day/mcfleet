@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -51,10 +52,13 @@ func ReadProfile(dir string) (Profile, error) {
 		note("シード値 %s も取り込みました。別の地形にするときは、create に --set world.seed=<値> を付けてください（値を空にするとランダム）", seed)
 	}
 
-	if version, err := jarVersion(filepath.Join(dir, "server.jar")); err == nil {
-		profile.Layer["version"] = version
+	if jar, ok := findServerJar(dir); ok {
+		profile.Layer["version"] = jar.version
+		if jar.paper {
+			readPaper(dir, profile.Layer, note)
+		}
 	} else {
-		note("版が分からないので、最新版（latest）を使います")
+		note("サーバー本体が見つからないか、種類が分からないので、バニラの最新版を使います。Paper なら --set loader=paper を付けてください")
 	}
 	if memory := scriptMemory(dir); memory != nil {
 		profile.Layer["memory"] = memory
@@ -95,26 +99,101 @@ func playersTable(players preset.Players) (schema.Table, error) {
 	return schema.Parse(text, "whitelist.json / ops.json")
 }
 
-// jarVersion は、サーバー本体に入っている版の名前を返す。
-func jarVersion(path string) (string, error) {
+type serverJar struct {
+	version string
+	paper   bool
+}
+
+// findServerJar は、フォルダの直下にあるサーバー本体を調べる。
+// server.jar を優先し、なければ、本体と分かる jar が1つだけのときにそれを使う。
+func findServerJar(dir string) (serverJar, bool) {
+	if jar, err := inspectJar(filepath.Join(dir, "server.jar")); err == nil {
+		return jar, true
+	}
+	var found []serverJar
+	paths, _ := filepath.Glob(filepath.Join(dir, "*.jar")) // 誤りになるのは、パターンの形が悪いときだけ
+	for _, path := range paths {
+		if jar, err := inspectJar(path); err == nil {
+			found = append(found, jar)
+		}
+	}
+	if len(found) != 1 {
+		return serverJar{}, false
+	}
+	return found[0], true
+}
+
+func inspectJar(path string) (serverJar, error) {
 	archive, err := zip.OpenReader(path)
 	if err != nil {
-		return "", err
+		return serverJar{}, err
 	}
 	defer archive.Close()
 	file, err := archive.Open("version.json")
 	if err != nil {
-		return "", err
+		return serverJar{}, err
 	}
 	defer file.Close()
 	var version struct{ ID string }
 	if err := json.NewDecoder(file).Decode(&version); err != nil {
-		return "", err
+		return serverJar{}, err
 	}
 	if version.ID == "" {
-		return "", errors.New("版の名前がありません")
+		return serverJar{}, errors.New("版の名前がありません")
 	}
-	return version.ID, nil
+	paper := slices.ContainsFunc(archive.File, func(file *zip.File) bool {
+		return file.Name == "io/papermc/paperclip/Main.class"
+	})
+	return serverJar{version.ID, paper}, nil
+}
+
+// paperBuild は「26.4.1-90-2f41c8a (MC: 26.4.1)」のような文字列から、ビルド番号を取り出す。
+var paperBuild = regexp.MustCompile(`^[0-9.]+-([0-9]+)-`)
+
+// paperConfigs は、サーバー全体の設定ファイルとフォルダ。
+var paperConfigs = []string{"config", "bukkit.yml", "spigot.yml", "commands.yml", "permissions.yml"}
+
+// readPaper は、Paper だけが持つ設定を layer に足す。
+func readPaper(dir string, layer schema.Table, note func(string, ...any)) {
+	layer["loader"] = preset.LoaderPaper
+	var history struct{ CurrentVersion string }
+	for _, path := range []string{".paper/version_history.json", "version_history.json"} {
+		if sys.ReadJSON(filepath.Join(dir, path), &history) == nil {
+			break
+		}
+	}
+	if match := paperBuild.FindStringSubmatch(history.CurrentVersion); match != nil {
+		build, _ := strconv.ParseInt(match[1], 10, 64)
+		layer["build"] = build
+	} else {
+		note("Paper のビルド番号が分からないので、最新のビルドを使います")
+	}
+
+	var plugins []any
+	jars, _ := filepath.Glob(filepath.Join(dir, "plugins", "*.jar"))
+	for _, jar := range jars {
+		if err := server.CheckPlugin(jar); err != nil {
+			note("%s は取り込んでいません: %v", jar, err)
+			continue
+		}
+		plugins = append(plugins, jar)
+	}
+	files := schema.Table{}
+	for _, name := range paperConfigs {
+		if path := filepath.Join(dir, name); sys.Exists(path) {
+			files[name] = path
+		}
+	}
+	if len(plugins) > 0 {
+		layer["plugins"] = plugins
+		note("プラグイン %d 個を取り込みました。プラグインごとの設定フォルダは入れていないので、必要なら [files] に足してください", len(plugins))
+	}
+	if len(files) > 0 {
+		layer["files"] = files
+	}
+	if len(plugins)+len(files) > 0 {
+		note("プラグインと設定ファイルは、元のフォルダの場所を記録しただけです。元を消すと、このプリセットからは作れなくなります")
+	}
 }
 
 var heapOption = regexp.MustCompile(`-Xm([sx])([0-9]+[KMGkmg])\b`)

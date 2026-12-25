@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -74,9 +75,13 @@ func (s Scalar) MarshalTOML() ([]byte, error) {
 
 // Server は、継承・既定値・上書きをすべて解決した後の、サーバー用の設定。
 type Server struct {
-	Description    string            `json:"description" toml:"description"`
-	Version        string            `json:"version" toml:"version"`
-	Loader         string            `json:"loader" toml:"loader"`
+	Description string `json:"description" toml:"description"`
+	Version     string `json:"version" toml:"version"`
+	Loader      string `json:"loader" toml:"loader"`
+	// Build は Paper のビルド番号。0 は最新を表し、作成時に実際の番号へ固定する。
+	Build int `json:"build,omitempty" toml:"build,omitzero"`
+	// Plugins は、plugins/ に入れる jar の場所。
+	Plugins        []string          `json:"plugins,omitempty" toml:"plugins,omitempty"`
 	JavaArgs       []string          `json:"java_args" toml:"java_args"`
 	StopTimeoutSec int               `json:"stop_timeout_sec" toml:"stop_timeout_sec"`
 	Memory         Memory            `json:"memory" toml:"memory"`
@@ -84,14 +89,21 @@ type Server struct {
 	World          World             `json:"world" toml:"world,omitempty"`
 	Properties     map[string]Scalar `json:"properties" toml:"properties"`
 	GameRules      map[string]Scalar `json:"gamerules" toml:"gamerules"`
-	Players        Players           `json:"players" toml:"players,omitempty"`
-	Init           Init              `json:"init" toml:"init"`
+	// Files は、サーバーの作業フォルダに入れるファイル。「入れる場所 → 元のファイルかフォルダ」の対応。
+	Files   map[string]string `json:"files,omitempty" toml:"files,omitempty"`
+	Players Players           `json:"players" toml:"players,omitempty"`
+	Init    Init              `json:"init" toml:"init"`
 }
 
 type Memory struct {
 	Min string `json:"min" toml:"min"`
 	Max string `json:"max" toml:"max"`
 }
+
+const (
+	LoaderVanilla = "vanilla"
+	LoaderPaper   = "paper"
+)
 
 const (
 	RestartNo        = "no"
@@ -179,7 +191,7 @@ type Metric struct {
 func defaultServer() Server {
 	return Server{
 		Version:        "latest",
-		Loader:         "vanilla",
+		Loader:         LoaderVanilla,
 		JavaArgs:       []string{},
 		StopTimeoutSec: 60,
 		Memory:         Memory{Min: "1G", Max: "3G"},
@@ -229,13 +241,11 @@ var serverShape = schema.Shape{
 	"extends":     presetName,
 	"log_preset":  presetName,
 	"version":     schema.Match(versionPattern, `"26.4.1" のような版の名前で指定してください`),
-	"loader": func(value any) (any, error) {
-		if value != "vanilla" {
-			return nil, fmt.Errorf(`"vanilla" だけに対応しています（指定された値: %v）`, value)
-		}
-		return value, nil
-	},
-	"memory": schema.Sub(schema.Shape{"min": size, "max": size}),
+	"loader":      schema.OneOf(LoaderVanilla, LoaderPaper),
+	"build":       build,
+	"plugins":     schema.List(pluginPath),
+	"files":       schema.Map(checkFileTarget, sourcePath),
+	"memory":      schema.Sub(schema.Shape{"min": size, "max": size}),
 	"java_args": schema.List(func(value any) (any, error) {
 		text, ok := value.(string)
 		if !ok {
@@ -251,7 +261,7 @@ var serverShape = schema.Shape{
 		"policy":      schema.OneOf(RestartNo, RestartOnFailure),
 		"max_retries": schema.Int(1, 100),
 	}),
-	"world":      schema.Sub(schema.Shape{"seed": seed, "from": worldPath}),
+	"world":      schema.Sub(schema.Shape{"seed": seed, "from": sourcePath}),
 	"properties": schema.Map(CheckProperty, scalar),
 	"gamerules":  schema.Map(checkGameRule, gameRuleValue),
 	"players":    schema.Sub(schema.Shape{"whitelist": schema.List(player), "ops": schema.List(operator)}),
@@ -295,7 +305,47 @@ func seed(value any) (any, error) {
 	return nil, errors.New("1行の文字列か整数で指定してください（空ならランダム）")
 }
 
-func worldPath(value any) (any, error) {
+func build(value any) (any, error) {
+	if value == "latest" {
+		return int64(0), nil
+	}
+	if number, ok := value.(int64); ok && number >= 1 {
+		return number, nil
+	}
+	return nil, errors.New(`1 以上の整数か "latest" で指定してください`)
+}
+
+func pluginPath(value any) (any, error) {
+	path, err := sourcePath(value)
+	if err == nil && !strings.HasSuffix(path.(string), ".jar") {
+		err = errors.New("プラグインの .jar ファイルを指定してください")
+	}
+	return path, err
+}
+
+// reservedFiles は、mcfleet かほかの項目が中身を決めるので、files では入れられない場所。
+var reservedFiles = map[string]string{
+	"server.properties": "[properties] で指定してください",
+	"whitelist.json":    "[players] で指定してください",
+	"ops.json":          "[players] で指定してください",
+	"world":             "world.from で指定してください",
+	"eula.txt":          "mcfleet が管理するファイルです",
+	"logs":              "サーバーが書き込むフォルダです",
+}
+
+func checkFileTarget(target string) error {
+	if !filepath.IsLocal(target) || filepath.Clean(target) != target || target == "." {
+		return errors.New("サーバーの作業フォルダからの相対パスで指定してください（例: config/paper-global.yml）")
+	}
+	top, _, _ := strings.Cut(target, "/")
+	if reason, ok := reservedFiles[top]; ok {
+		return errors.New(reason)
+	}
+	return nil
+}
+
+// sourcePath は、取り込む元のファイルやフォルダの場所。どこから実行しても同じ意味になる書き方だけを許す。
+func sourcePath(value any) (any, error) {
 	text, _ := value.(string)
 	if !strings.HasPrefix(text, "/") && !strings.HasPrefix(text, "~/") {
 		return nil, errors.New("絶対パスか ~/ で始まるパスで指定してください")

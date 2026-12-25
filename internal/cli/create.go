@@ -27,10 +27,17 @@ var createCommands = []command{
 
 type createResult struct {
 	ID      string       `json:"id"`
+	Loader  string       `json:"loader"`
 	Version string       `json:"version"`
+	Build   int          `json:"build,omitempty"`
 	Ports   server.Ports `json:"ports"`
 	Seed    string       `json:"seed"`
 	Preset  string       `json:"preset"`
+}
+
+func newCreateResult(srv server.Server, settings server.Settings) createResult {
+	target := settings.Target()
+	return createResult{srv.ID, target.Loader, target.Version, target.Build, srv.Ports, srv.Seed, srv.Preset}
 }
 
 type createOptions struct {
@@ -159,34 +166,39 @@ func setupCreate(flags *flag.FlagSet) runFunc {
 		for _, warning := range preset.RecordingWarnings(settings.Server, settings.Log) {
 			warn(warning)
 		}
+		if err := server.CheckFiles(settings.Server); err != nil {
+			return err
+		}
 		cfg, err := requireEULA(ctx)
 		if err != nil {
 			return err
 		}
-		version, err := mcversion.Resolve(ctx, settings.Server.Version)
+		target, err := mcversion.Resolve(ctx, settings.Target())
 		if err != nil {
 			return err
 		}
-		if _, err := mcversion.Ensure(ctx, version, cfg, progress); err != nil {
+		installed, err := mcversion.Ensure(ctx, target, cfg, progress)
+		if err != nil {
 			return err
 		}
+		noteChannel(installed)
 		names := make([]string, len(specs))
 		byName := map[string]server.Spec{}
 		for i, spec := range specs {
-			spec.Settings.Server.Version = version
+			spec.Settings.Server.Version, spec.Settings.Server.Build = target.Version, target.Build
 			names[i], byName[spec.Name] = spec.Name, spec
 		}
 		// 名前の順にポートが並ぶよう、1台ずつ作る
 		outcomes := runBatch(names, 1, func(name string) (createResult, error) {
 			created, err := server.Create(ctx, byName[name], cfg)
-			return createResult{created.ID, version, created.Ports, created.Seed, created.Preset}, err
+			return newCreateResult(created, byName[name].Settings), err
 		})
 		return report(outcomes, *asJSON, func(name string, result createResult) string {
 			seed := result.Seed
 			if seed == "" {
 				seed = "既存のワールドに従う"
 			}
-			return fmt.Sprintf("%s: 作成しました（版 %s、ポート %d、シード値 %s）", name, version, result.Ports.Game, seed)
+			return fmt.Sprintf("%s: 作成しました（%s、ポート %d、シード値 %s）", name, target, result.Ports.Game, seed)
 		})
 	}
 }

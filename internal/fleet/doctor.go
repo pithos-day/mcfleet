@@ -111,18 +111,18 @@ func (d *doctor) checkJava(servers []server.Server) {
 	for _, java := range javas {
 		d.add(LevelOK, "Java", "%s（%s）", java.Version, java.Path)
 	}
-	users := map[string][]string{}
+	users := map[mcversion.Target][]string{}
 	for _, srv := range servers {
 		if settings, err := srv.Settings(); err == nil {
-			users[settings.Server.Version] = append(users[settings.Server.Version], srv.Name)
+			users[settings.Target()] = append(users[settings.Target()], srv.Name)
 		}
 	}
-	for id, names := range users {
-		version, ok := mcversion.Find(id)
+	for target, names := range users {
+		version, ok := mcversion.Find(target.ID())
 		if !ok {
-			d.add(LevelWarn, "本体", "%s がありません。次の起動のときに取得します（使用: %s）", id, strings.Join(names, "、"))
+			d.add(LevelWarn, "本体", "%s がありません。次の起動のときに取得します（使用: %s）", target, strings.Join(names, "、"))
 		} else if _, err := mcversion.SelectJava(d.cfg, version.JavaMajor); err != nil {
-			d.add(LevelError, "Java", "%s に必要な Java %d 以上がありません（使用: %s）", id, version.JavaMajor, strings.Join(names, "、"))
+			d.add(LevelError, "Java", "%s に必要な Java %d 以上がありません（使用: %s）", target, version.JavaMajor, strings.Join(names, "、"))
 		}
 	}
 }

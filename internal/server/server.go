@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"time"
 
+	"github.com/pithos-day/mcfleet/internal/mcversion"
 	"github.com/pithos-day/mcfleet/internal/preset"
 	"github.com/pithos-day/mcfleet/internal/sys"
 )
@@ -41,6 +42,11 @@ type Settings struct {
 	LogPreset string        `json:"logPreset"`
 	Server    preset.Server `json:"server"`
 	Log       preset.Log    `json:"log"`
+}
+
+// Target は、この設定で動かすサーバー本体を返す。
+func (s Settings) Target() mcversion.Target {
+	return mcversion.Target{Loader: s.Server.Loader, Version: s.Server.Version, Build: s.Server.Build}
 }
 
 type Server struct {

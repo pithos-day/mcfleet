@@ -31,7 +31,9 @@ type Run struct {
 	ExitCode   *int           `json:"exitCode"`
 	Signal     string         `json:"signal,omitempty"`
 	Note       string         `json:"note,omitempty"`
+	Loader     string         `json:"loader"`
 	Version    string         `json:"version"`
+	Build      int            `json:"build,omitempty"`
 	Seed       string         `json:"seed"`
 	Java       mcversion.Java `json:"java"`
 	Process    *sys.ProcessID `json:"process"`
