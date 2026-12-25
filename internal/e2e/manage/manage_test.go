@@ -24,6 +24,13 @@ type listEntry struct {
 	Tags          []string
 }
 
+func TestExtraArguments(t *testing.T) {
+	f := testutil.NewFleet(t)
+	for _, command := range []string{"list", "version list", "preset list", "doctor", "log rebuild"} {
+		f.Misuse("余分な引数があります: extra", append(strings.Fields(command), "extra")...)
+	}
+}
+
 func TestListAndExec(t *testing.T) {
 	f := testutil.NewFleet(t)
 	f.Must("create", "sim", "--count", "3", "--tag", "x")

@@ -41,7 +41,10 @@ func setupVersionList(flags *flag.FlagSet) runFunc {
 	loader := flags.String("loader", mcversion.Vanilla, "")
 	snapshots := flags.Bool("snapshots", false, "")
 	asJSON := flags.Bool("json", false, "")
-	return func(ctx context.Context, _ []string) error {
+	return func(ctx context.Context, args []string) error {
+		if err := none(args); err != nil {
+			return err
+		}
 		if err := checkLoader(*loader); err != nil {
 			return err
 		}

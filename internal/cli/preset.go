@@ -51,7 +51,10 @@ func allPresets() ([]preset.Entry, error) {
 
 func setupPresetList(flags *flag.FlagSet) runFunc {
 	asJSON := flags.Bool("json", false, "")
-	return func(context.Context, []string) error {
+	return func(_ context.Context, args []string) error {
+		if err := none(args); err != nil {
+			return err
+		}
 		entries, err := allPresets()
 		if err != nil {
 			return err

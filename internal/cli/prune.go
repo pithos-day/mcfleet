@@ -17,7 +17,10 @@ var pruneCommands = []command{
 }
 
 func setupRebuild(*flag.FlagSet) runFunc {
-	return func(ctx context.Context, _ []string) error {
+	return func(ctx context.Context, args []string) error {
+		if err := none(args); err != nil {
+			return err
+		}
 		index, err := record.Rebuild(ctx, progress)
 		if err != nil {
 			return err

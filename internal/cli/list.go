@@ -84,8 +84,8 @@ func setupList(flags *flag.FlagSet) runFunc {
 	tag := flags.String("tag", "", "")
 	asJSON := flags.Bool("json", false, "")
 	return func(ctx context.Context, args []string) error {
-		if len(args) > 0 {
-			return usagef("余分な引数があります: %s", strings.Join(args, " "))
+		if err := none(args); err != nil {
+			return err
 		}
 		servers, err := withTag(*tag)
 		if err != nil {

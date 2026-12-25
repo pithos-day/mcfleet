@@ -187,6 +187,14 @@ func one(args []string, label string) (string, error) {
 	return args[0], nil
 }
 
+// none は、引数がないことを確かめる。
+func none(args []string) error {
+	if len(args) > 0 {
+		return usagef("余分な引数があります: %s", strings.Join(args, " "))
+	}
+	return nil
+}
+
 // optionalPositive は、1 以上の整数を取るオプション --name の値を読む。省略されていれば 0 を返す。
 func optionalPositive(name, text string) (int, error) {
 	if text == "" {

@@ -13,7 +13,10 @@ var doctorCommands = []command{
 
 func setupDoctor(flags *flag.FlagSet) runFunc {
 	asJSON := flags.Bool("json", false, "")
-	return func(ctx context.Context, _ []string) error {
+	return func(ctx context.Context, args []string) error {
+		if err := none(args); err != nil {
+			return err
+		}
 		findings := fleet.Diagnose(ctx)
 		var rows [][]string
 		failed := false
