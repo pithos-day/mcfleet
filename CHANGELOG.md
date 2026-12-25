@@ -2,7 +2,7 @@
 
 このプロジェクトの主な変更を記録する。形式は [Keep a Changelog](https://keepachangelog.com/ja/1.1.0/) に、バージョンは [Semantic Versioning](https://semver.org/lang/ja/) に従う。1.0.0 になるまでは、マイナーバージョンが上がるときに互換性のない変更が入ることがある。
 
-## [Unreleased]
+## [0.3.0] - 2026-12-26
 
 ### Added
 
@@ -50,5 +50,6 @@
 - **プライバシー:** コンソールの記録では、IP アドレス、チャットの本文、プレイヤーが打ったコマンドの引数を既定で伏せる。サーバー自身が書く `data/logs/` は対象外。
 - **点検:** `doctor` で、Java、ポート、メモリ、残ったプロセスやファイルを調べられる。
 
+[0.3.0]: https://github.com/pithos-day/mcfleet/releases/tag/v0.3.0
 [0.2.0]: https://github.com/pithos-day/mcfleet/releases/tag/v0.2.0
 [0.1.0]: https://github.com/pithos-day/mcfleet/releases/tag/v0.1.0
