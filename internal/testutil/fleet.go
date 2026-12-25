@@ -170,7 +170,7 @@ func (f *Fleet) serve(w http.ResponseWriter, r *http.Request) {
 			})
 		}
 		json.NewEncoder(w).Encode(map[string]any{"latest": map[string]string{"release": "26.4.1"}, "versions": versions})
-	case r.URL.Path == "/log4mc/v0.2.0/log4mc.jar":
+	case r.URL.Path == "/log4mc/v0.3.0/log4mc.jar":
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		w.Write(f.log4mc)

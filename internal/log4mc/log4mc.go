@@ -30,6 +30,7 @@ type Release struct {
 var Releases = map[string]Release{
 	"0.1.0": {107477, "a072b68b5c772f6faa252d3cdbe9b27e1d0f0298947a34c190fae826df2a96dc"},
 	"0.2.0": {112062, "ca8fd0917af9f9dc25046a769bde1f58d442c134ce6b728c599201bc2d7dc78a"},
+	"0.3.0": {143892, "7f28b3e80931c8cc2c91e162ea7e879a97f8c30004947c9014fdded6beaee5ef"},
 }
 
 // BaseURL は、版ごとのフォルダが並ぶ場所。自動テストでは差し替える。

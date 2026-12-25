@@ -36,7 +36,7 @@ version = "26.4.1"
 loader = "paper"
 build = 90
 plugins = ["~/jars/example.jar"]
-log4mc = "0.2.0"
+log4mc = "0.3.0"
 java_args = ["-XX:+UseZGC"]
 stop_timeout_sec = 60
 memory = { min = "1G", max = "4G" }
@@ -88,7 +88,7 @@ commands = ["time set noon"]
 
 ### log4mc
 
-`log4mc = "0.2.0"` のように版を指定すると、GitHub のリリースから jar を取得して入れる。組み込みの `paper` では、はじめから指定してある。
+`log4mc = "0.3.0"` のように版を指定すると、GitHub のリリースから jar を取得して入れる。組み込みの `paper` では、はじめから指定してある。
 
 - 使えるのは、mcfleet に SHA-256 を登録してある版だけ。配布元で中身が差し替えられていれば、使わずに失敗する。`latest` は指定できない。
 - 新しい版は、mcfleet を更新すると使えるようになる。既にあるサーバーには、`preset apply` で入れる。
@@ -122,16 +122,24 @@ extends = "paper-vanilla"
 
 | 項目 | 既定値 | 内容 |
 |---|---|---|
+| `spectators` | `false` | スペクテイターの行動や動きも記録するか。`false` でも、参加と退出、`gamemode_change`、`death`、`chat` は記録する |
 | `events.<種類>` | `chat` だけ `false` | 記録する出来事。下の一覧から選ぶ |
 | `privacy.ip` | `false` | IP アドレスを記録するか |
 | `samples.interval_sec` | `10` | 状態を取る間隔（秒）。0 で無効 |
-| `samples.fields` | `["position", "health", "food", "xp"]` | 取る項目。`inventory` も選べる |
+| `samples.fields` | `["position", "health", "food", "xp", "environment"]` | 取る項目。`inventory` も選べる |
 | `tracks.interval_ticks` | `4` | 細かい動きを取る間隔（tick）。0 で無効 |
 | `totals.interval_sec` | `60` | プレイ時間や移動距離の途中経過を書く間隔（秒） |
+| `load.interval_sec` | `10` | サーバーの負荷（`server_load`）を書く間隔（秒）。0 で無効 |
 | `retention.keep_runs` | `0` | `log prune` で残す起動回の数。0 は無制限 |
 | `metrics` | `[]` | 独自の集計項目 |
 
-出来事の種類: `death`、`advancement`、`chat`、`block_break`、`block_place`、`explosion`、`block_burn`、`entity_block_break`、`craft`、`consume`、`kill`、`damage`、`world_change`、`respawn`、`enchant`、`anvil`、`grindstone`、`attack`、`shoot`、`interact`、`item_pickup`、`item_drop`、`inventory_change`、`container`。参加と退出は、いつも記録する。`explosion`（爆発）、`block_burn`（延焼）、`entity_block_break`（モブや飛び道具）は、プレイヤーが直接壊していないブロックの記録で、log4mc 0.2.0 以降で使える。
+出来事の種類: `death`、`advancement`、`chat`、`block_break`、`block_break_abort`、`block_place`、`explosion`、`block_burn`、`entity_block_break`、`craft`、`consume`、`kill`、`damage`、`mob_target`、`effect`、`gamemode_change`、`teleport`、`world_change`、`respawn`、`enchant`、`anvil`、`grindstone`、`attack`、`shoot`、`interact`、`item_pickup`、`item_drop`、`inventory_change`、`container`、`mark`、`activity`。参加と退出は、いつも記録する。`explosion`（爆発）、`block_burn`（延焼）、`entity_block_break`（モブや飛び道具）は、プレイヤーが直接壊していないブロックの記録で、log4mc 0.2.0 以降で使える。
+
+次のものは、log4mc 0.3.0 以降で使える。それより前の版では無視され、スペクテイターはいつも記録される。
+
+- `spectators`、`load`、`samples.fields` の `environment`（時刻、天気、明るさ）
+- `block_break_abort`（途中でやめた採掘）、`mob_target`（モブに狙われ始めた時と、狙われなくなった時）、`effect`（ステータス効果の始まりと終わり）、`gamemode_change`、`teleport`
+- `mark`、`activity`（[コマンドで書き込む目印と行動](records.md#目印と行動を書き込む)）
 
 `events` と `samples` を切った起動回では、関係する集計が 0 ではなく「記録なし」になる。
 

@@ -7,9 +7,18 @@
 ### Added
 
 - `remove --keep-records` で、起動回の記録を残してサーバーを削除できる。残した記録は、`report` や `compare` などで、削除する前と同じ名前とタグで使える。
+- `exec` で log4mc の `mark` と `activity` を送ると、プレイヤーの記録に目印と行動を書き込める。書き込めなかったときは、失敗として扱う。
+
+### Changed
+
+- `paper` プリセットで入れる log4mc を 0.3.0 に更新。作成済みのサーバーには `preset apply` で入れる。
+  - 途中でやめた採掘（`block_break_abort`）、モブに狙われた時（`mob_target`）、ステータス効果（`effect`）、ゲームモードの変更（`gamemode_change`）、テレポート（`teleport`）、サーバーの負荷（`server_load`）、参加したときの持ち物、周りの時刻と天気と明るさ（`environment`）も記録する。ログ用プリセットの `events`、`load`、`samples` でオフにできる。
+  - スペクテイターの行動や動きは、既定で記録しなくなる。これまでどおり記録するには、ログ用プリセットに `spectators = true` と書く。
+- `events` は、`server_load` を `--type` で指定したときだけ表示する。参加したときの持ち物は、種類ごとの数にまとめる。
 
 ### Fixed
 
+- 出来事の種類に対応する前の起動回を集計すると、その種類の項目が「記録なし」ではなく 0 になっていたのを直した。
 - GitHub の tarball や zip からビルドしたときも、`mcfleet --version` で版を表示する。
 
 ## [0.2.0] - 2026-12-26

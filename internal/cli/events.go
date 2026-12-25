@@ -20,7 +20,7 @@ import (
 var eventsCommands = []command{
 	{
 		"events", targetUsage + " [--player P]... [--type T,...] [--run 起動回] [--since 時刻] [--until 時刻] [-n 件数] [-f] [--json]",
-		"出来事の一覧を表示する。-f は追い続ける。累計の途中経過（totals）は、--type で指定したときだけ表示する。時刻は 2026-12-26、2026-12-26T01:30、2h（2時間前から）の形", setupEvents,
+		"出来事の一覧を表示する。-f は追い続ける。累計の途中経過（totals）とサーバーの負荷（server_load）は、--type で指定したときだけ表示する。時刻は 2026-12-26、2026-12-26T01:30、2h（2時間前から）の形", setupEvents,
 	},
 }
 
@@ -47,7 +47,7 @@ func setupEvents(flags *flag.FlagSet) runFunc {
 		if *types != "" {
 			view.filter.Types = strings.Split(*types, ",")
 		} else {
-			view.filter.ExceptType = record.EventTotals // 途中経過が並ぶと、ほかの出来事が埋もれる
+			view.filter.ExceptTypes = []string{record.EventTotals, record.EventServerLoad} // 定期的な行が並ぶと、ほかの出来事が埋もれる
 		}
 		if view.filter.Period, err = when.parse(); err != nil {
 			return err
@@ -168,6 +168,9 @@ func describeEvent(kind string, data json.RawMessage) string {
 		if name == "totals" && kind != record.EventTotals {
 			continue // session_end に付く累計は長いので、report と --json で見る
 		}
+		if mob, ok := fields[name].(map[string]any); ok && name == "mob" {
+			delete(mob, "id") // 個体の UUID。対になる行は --json で探す
+		}
 		if fields[name] != nil && !slices.Contains(commonFields, name) {
 			parts = append(parts, name+"="+compact(tally(name, fields[name])))
 		}
@@ -175,10 +178,10 @@ func describeEvent(kind string, data json.RawMessage) string {
 	return strings.Join(parts, " ")
 }
 
-// tally は、爆発で壊れたブロックと死亡時に落とした物の長い一覧を、種類ごとの数にまとめる。
-// 位置やエンチャントは --json で見る。ほかの項目は、そのまま返す。
+// tally は、爆発で壊れたブロック、死亡時に落とした物、参加したときの持ち物の長い一覧を、種類ごとの数にまとめる。
+// 位置やエンチャント、持ち物の枠は --json で見る。ほかの項目は、そのまま返す。
 func tally(name string, value any) any {
-	key, ok := map[string]string{"blocks": "type", "drops": "item"}[name]
+	key, ok := map[string]string{"blocks": "type", "drops": "item", "inventory": "item"}[name]
 	list, isList := value.([]any)
 	if !ok || !isList {
 		return value

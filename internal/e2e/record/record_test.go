@@ -101,7 +101,8 @@ func TestHandover(t *testing.T) {
 		Schema                     int
 		ServerID, RunID, OutputDir string
 		Events                     map[string]bool
-		Samples                    struct{ IntervalSec int }
+		Samples, Load              struct{ IntervalSec int }
+		Spectators                 *bool
 	}
 	if err := sys.ReadJSON(filepath.Join(dir, "recorder-config.json"), &config); err != nil {
 		t.Fatal(err)
@@ -109,6 +110,9 @@ func TestHandover(t *testing.T) {
 	if config.Schema != 1 || config.ServerID != run.ServerID || config.RunID != run.ID || config.OutputDir != dir ||
 		!config.Events["session"] || !config.Events["death"] || config.Events["interact"] || config.Events["chat"] || config.Samples.IntervalSec != 10 {
 		t.Errorf("渡した設定 = %+v", config)
+	}
+	if config.Load.IntervalSec != 10 || config.Spectators == nil || *config.Spectators || !config.Events["mob_target"] {
+		t.Errorf("渡した設定（log4mc 0.3.0 から） = %+v", config)
 	}
 	if len(run.Warnings) != 0 {
 		t.Errorf("警告 = %v", run.Warnings)
@@ -263,13 +267,17 @@ func TestEventsAndExport(t *testing.T) {
 	if strings.Contains(f.Must("events", "a"), "playTicks") || !strings.Contains(f.Must("events", "a", "--type", "totals"), "playTicks:100") {
 		t.Error("totals は、指定したときだけ表示する")
 	}
+	r.event("server_load", "Kai", `"tps":19.5`)
+	if strings.Contains(f.Must("events", "a"), "tps") || !strings.Contains(f.Must("events", "a", "--type", "server_load"), "tps=19.5") {
+		t.Error("server_load は、指定したときだけ表示する")
+	}
 	f.Fails("記録はありません", "events", "a", "--player", "Nobody")
 	if output := f.Must("events", "a", "--since", "2100-01-01"); output != "" {
 		t.Errorf("期間の外の出来事: %s", output)
 	}
 
 	lines, err := csv.NewReader(strings.NewReader(f.Must("log", "export", "a"))).ReadAll()
-	if err != nil || len(lines) != 11 || lines[0][3] != "type" || lines[2][3] != "block_break" || lines[2][7] != "minecraft:overworld" || !strings.Contains(lines[2][11], "diamond_ore") {
+	if err != nil || len(lines) != 12 || lines[0][3] != "type" || lines[2][3] != "block_break" || lines[2][7] != "minecraft:overworld" || !strings.Contains(lines[2][11], "diamond_ore") {
 		t.Errorf("CSV = %v, %v", lines, err)
 	}
 	path := filepath.Join(f.Root, "out.jsonl")

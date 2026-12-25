@@ -190,6 +190,7 @@ var failures = []string{
 	"Error executing: ",
 	"Unknown or incomplete command",
 	"Incorrect argument for command",
+	"記録できません: ", // log4mc の mark と activity
 }
 
 // Failed は、返答がコマンドの失敗を示しているかを返す。

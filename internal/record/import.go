@@ -29,6 +29,8 @@ const (
 	eventSessionEnd   = "session_end"
 	// EventTotals は、累計の途中経過。
 	EventTotals = "totals"
+	// EventServerLoad は、一定の間隔で書かれるサーバーの負荷。
+	EventServerLoad = "server_load"
 )
 
 // batchLines ごとに区切って書き込む。大きな記録でも、中断したところから再開できる。テストでは小さくする。

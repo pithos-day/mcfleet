@@ -165,8 +165,7 @@ type Event struct {
 
 // EventFilter は出来事の絞り込み。空の項目では絞り込まない。
 type EventFilter struct {
-	Players, Types []string
-	ExceptType     string
+	Players, Types, ExceptTypes []string
 	Period
 	// Last は、新しいものから数えた件数の上限。0 なら全部。
 	Last int
@@ -219,9 +218,9 @@ func (x *Index) eachRow(ctx context.Context, table string, runs []Run, filter Ev
 		query += " AND " + kind + " IN (" + placeholders(len(filter.Types)) + ")"
 		args = append(args, anySlice(filter.Types)...)
 	}
-	if filter.ExceptType != "" {
-		query += " AND " + kind + " <> ?"
-		args = append(args, filter.ExceptType)
+	if len(filter.ExceptTypes) > 0 {
+		query += " AND " + kind + " NOT IN (" + placeholders(len(filter.ExceptTypes)) + ")"
+		args = append(args, anySlice(filter.ExceptTypes)...)
 	}
 	if !filter.Since.IsZero() {
 		query += " AND at >= ?"
@@ -265,8 +264,10 @@ func recorded(run Run, metric preset.Metric) bool {
 	}
 	switch metric.Source {
 	case preset.SourceEvents:
-		enabled, known := run.Settings.Log.Events[preset.EventSetting(metric.Type)]
-		return enabled || !known // session_start など、いつも記録するもの
+		setting := preset.EventSetting(metric.Type)
+		// 選べない種類（session_start など）は、いつも記録する。
+		// 選べるのに設定にない種類は、mcfleet がまだ対応していなかった頃の起動回なので、記録していない
+		return run.Settings.Log.Events[setting] || !preset.SelectableEvent(setting)
 	case preset.SourceSamples:
 		return run.Settings.Log.Samples.IntervalSec > 0
 	}

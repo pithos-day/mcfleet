@@ -1,11 +1,13 @@
 # 記録は、Paper のプラグイン log4mc が行う。サーバー用プリセットの log4mc で版を指定すること。
 description = "標準の記録"
+spectators = false    # true なら、スペクテイターの行動や動きも記録する。log4mc 0.2.0 までは、いつも記録する
 
 [events]              # 参加と退出は、いつも記録する
 death = true
 advancement = true
 chat = false          # false なら、コンソールの記録でも本文を伏せる
 block_break = true
+block_break_abort = true    # 途中でやめた採掘
 block_place = true
 explosion = true      # 爆発で壊れたブロック。block_burn、entity_block_break とともに、log4mc 0.2.0 から
 block_burn = true     # 燃え尽きたブロック
@@ -14,6 +16,10 @@ craft = true
 consume = true
 kill = true
 damage = true
+mob_target = true     # モブに狙われ始めた時と、狙われなくなった時
+effect = true         # ステータス効果の始まりと終わり
+gamemode_change = true
+teleport = true
 world_change = true
 respawn = true
 enchant = true
@@ -26,19 +32,24 @@ item_pickup = true
 item_drop = true
 inventory_change = true
 container = true
+mark = true           # log4mc コマンドで書き込んだ目印
+activity = true       # log4mc コマンドで知らされた、Bot などの行動
 
 [privacy]
 ip = false            # false なら、コンソールの記録でも伏せる
 
 [samples]
 interval_sec = 10     # 0 で無効
-fields = ["position", "health", "food", "xp"]   # "inventory" も選べる
+fields = ["position", "health", "food", "xp", "environment"]   # "inventory" も選べる
 
 [tracks]
 interval_ticks = 4    # 細かい動きの記録。0 で無効
 
 [totals]
 interval_sec = 60     # プレイ時間や移動距離の途中経過。異常終了で失うのは、最大でこの時間分
+
+[load]
+interval_sec = 10     # サーバーの負荷（server_load）。0 で無効
 
 [retention]
 keep_runs = 0         # log prune で残す起動回の数。0 は無制限

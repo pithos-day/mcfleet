@@ -22,12 +22,13 @@ const contractSchema = 1
 
 // recorderConfig は recorder-config.json の中身。
 type recorderConfig struct {
-	Schema    int             `json:"schema"`
-	ServerID  string          `json:"serverId"`
-	RunID     string          `json:"runId"`
-	OutputDir string          `json:"outputDir"`
-	Events    map[string]bool `json:"events"`
-	Samples   struct {
+	Schema     int             `json:"schema"`
+	ServerID   string          `json:"serverId"`
+	RunID      string          `json:"runId"`
+	OutputDir  string          `json:"outputDir"`
+	Spectators bool            `json:"spectators"`
+	Events     map[string]bool `json:"events"`
+	Samples    struct {
 		IntervalSec int      `json:"intervalSec"`
 		Fields      []string `json:"fields"`
 	} `json:"samples"`
@@ -37,6 +38,9 @@ type recorderConfig struct {
 	Totals struct {
 		IntervalSec int `json:"intervalSec"`
 	} `json:"totals"`
+	Load struct {
+		IntervalSec int `json:"intervalSec"`
+	} `json:"load"`
 	Privacy struct {
 		IP bool `json:"ip"`
 	} `json:"privacy"`
@@ -47,7 +51,8 @@ func WriteConfig(srv server.Server, run server.Run) (string, error) {
 	log := run.Settings.Log
 	cfg := recorderConfig{
 		Schema: contractSchema, ServerID: run.ServerID, RunID: run.ID, OutputDir: srv.RunDir(run.ID),
-		Events: map[string]bool{"session": true},
+		Spectators: log.Spectators,
+		Events:     map[string]bool{"session": true},
 	}
 	for name, enabled := range log.Events {
 		cfg.Events[name] = enabled
@@ -55,6 +60,7 @@ func WriteConfig(srv server.Server, run server.Run) (string, error) {
 	cfg.Samples.IntervalSec, cfg.Samples.Fields = log.Samples.IntervalSec, log.Samples.Fields
 	cfg.Tracks.IntervalTicks = log.Tracks.IntervalTicks
 	cfg.Totals.IntervalSec = log.Totals.IntervalSec
+	cfg.Load.IntervalSec = log.Load.IntervalSec
 	cfg.Privacy.IP = log.Privacy.IP
 	path := filepath.Join(srv.RunDir(run.ID), "recorder-config.json")
 	return fmt.Sprintf("-D%s=%s", Property, path), sys.WriteJSON(path, cfg, 0o644)

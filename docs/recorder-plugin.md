@@ -32,6 +32,7 @@ Paper のサーバーを起動するたびに、[ログ用プリセット](prese
 ## 記録の読み方
 
 - `recorder.json` の `state` が `closed` でない起動回は、途中までの記録とみなす。
+- `mob_target` や `effect` のように、設定の1項目で対になる種類（`mob_target_end`、`effect_end`）も切り替わるものがある。
 - `totals` はセッションの開始からの累計なので、各セッションの最後の1行だけを使う。
 - `craft` には、かまどの取り出しと取引も入る。作成だけを数えるときは `via` で選ぶ。
 - `tracks.jsonl` は集計に使わない。
@@ -41,6 +42,7 @@ Paper のサーバーを起動するたびに、[ログ用プリセット](prese
 1. 公開された jar の中身が、そのタグのソースからビルドしたものと同じかを確かめる（`META-INF/MANIFEST.MF` は、ビルドした JDK の版で変わる）。
 2. `internal/log4mc/log4mc.go` の `Releases` に、大きさと SHA-256 を足す。
 3. `presets/server/paper.toml` の `log4mc` を新しい版にする。
+4. 設定の項目や出来事の種類が増えていれば、`internal/preset/log.go`、`internal/record/recorder.go`、`presets/log/standard.toml` に足す。
 
 ## 動作確認の方法
 

@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -204,12 +205,18 @@ func TestParseOverrides(t *testing.T) {
 func TestLogPreset(t *testing.T) {
 	preset := setup(t)
 	preset(KindLog, "x", `extends = "standard"
+spectators = true
 [events]
 chat = true
 inventory_change = false
 explosion = false
+mob_target = false
+[samples]
+fields = ["environment"]
 [tracks]
 interval_ticks = 0
+[load]
+interval_sec = 0
 [[metrics]]
 name = "ore"
 source = "events"
@@ -223,6 +230,9 @@ agg = "count"`)
 	}
 	if !log.Events["chat"] || log.Events["inventory_change"] || log.Events["explosion"] || !log.Events["block_burn"] || !log.Events["death"] || log.Tracks.IntervalTicks != 0 {
 		t.Errorf("合成した設定が正しくない: %+v", log)
+	}
+	if !log.Spectators || log.Events["mob_target"] || !log.Events["effect"] || log.Load.IntervalSec != 0 || !slices.Equal(log.Samples.Fields, []string{"environment"}) {
+		t.Errorf("log4mc 0.3.0 の設定が正しくない: %+v", log)
 	}
 	equal(t, "metrics", log.Metrics, []Metric{{
 		Name: "ore", Source: SourceEvents, Type: "block_break", Agg: AggCount,

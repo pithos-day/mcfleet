@@ -223,6 +223,16 @@ func TestNotRecorded(t *testing.T) {
 	if got := value(index.cells(t)[0], "blocks_broken", preset.AggCount); got != "なし" {
 		t.Errorf("記録していない項目 = %s", got)
 	}
+	// 設定に mob_target がないのは、対応する前の起動回
+	targeted := preset.Metric{Name: "targeted", Source: preset.SourceEvents, Type: "mob_target_end", Agg: preset.AggCount}
+	joined := preset.Metric{Name: "joined", Source: preset.SourceEvents, Type: "session_start", Agg: preset.AggCount}
+	row := index.cells(t, targeted, joined)[0]
+	if got := value(row, "targeted", preset.AggCount); got != "なし" {
+		t.Errorf("対応する前の起動回の項目 = %s", got)
+	}
+	if got := value(row, "joined", preset.AggCount); got != "1" {
+		t.Errorf("いつも記録する項目 = %s", got)
+	}
 	index.Close()
 
 	second := newRun(t, srv, "r2", allOn())
@@ -237,7 +247,7 @@ func TestNotRecorded(t *testing.T) {
 	third.save()
 	index = openIndex(t)
 	defer index.Close()
-	row := index.cells(t)[0]
+	row = index.cells(t)[0]
 	if got := value(row, "blocks_broken", preset.AggCount); got != "1" || !row.Cells["blocks_broken"].Partial || row.Cells["deaths"].Partial || row.Runs != 2 {
 		t.Errorf("一部だけの記録 = %s、%+v", got, row)
 	}

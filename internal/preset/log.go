@@ -12,12 +12,15 @@ import (
 // Log は、すべて解決した後のログ用の設定。記録そのものは、Paper のプラグイン log4mc が行う。
 type Log struct {
 	Description string `json:"description" toml:"description"`
+	// Spectators は、スペクテイターの行動や動きも記録するかどうか。
+	Spectators bool `json:"spectators" toml:"spectators"`
 	// Events は、出来事の種類ごとに記録するかどうか。項目名は log4mc の設定と同じ。
 	Events    map[string]bool `json:"events" toml:"events"`
 	Privacy   Privacy         `json:"privacy" toml:"privacy"`
 	Samples   Samples         `json:"samples" toml:"samples"`
 	Tracks    Tracks          `json:"tracks" toml:"tracks"`
 	Totals    Totals          `json:"totals" toml:"totals"`
+	Load      Load            `json:"load" toml:"load"`
 	Retention Retention       `json:"retention" toml:"retention"`
 	Metrics   []Metric        `json:"metrics,omitempty" toml:"metrics,omitempty"`
 }
@@ -36,6 +39,11 @@ type Tracks struct {
 }
 
 type Totals struct {
+	IntervalSec int `json:"interval_sec" toml:"interval_sec"`
+}
+
+// Load は、サーバーの負荷の記録。
+type Load struct {
 	IntervalSec int `json:"interval_sec" toml:"interval_sec"`
 }
 
@@ -116,18 +124,28 @@ var BuiltinMetrics = []Metric{
 // 参加と退出（session）は集計に必ず要るので、選べる項目には含めない。
 var eventDefaults = map[string]bool{
 	"death": true, "advancement": true, "chat": false,
-	"block_break": true, "block_place": true, "explosion": true, "block_burn": true, "entity_block_break": true,
+	"block_break": true, "block_break_abort": true, "block_place": true,
+	"explosion": true, "block_burn": true, "entity_block_break": true,
 	"craft": true, "consume": true, "kill": true,
-	"damage": true, "world_change": true, "respawn": true,
+	"damage": true, "mob_target": true, "effect": true,
+	"gamemode_change": true, "teleport": true, "world_change": true, "respawn": true,
 	"enchant": true, "anvil": true, "grindstone": true, "attack": true, "shoot": true, "interact": true,
 	"item_pickup": true, "item_drop": true, "inventory_change": true, "container": true,
+	"mark": true, "activity": true,
 }
+
+// SelectableEvent は、記録するかどうかを設定で選べる項目名かどうかを返す。
+func SelectableEvent(name string) bool { _, ok := eventDefaults[name]; return ok }
 
 // EventSetting は、出来事の種類（container_open など）が、どの設定で記録されるかを返す。
 func EventSetting(eventType string) string {
 	switch eventType {
 	case "container_open", "container_close", "container_change":
 		return "container"
+	case "mob_target_end":
+		return "mob_target"
+	case "effect_end":
+		return "effect"
 	}
 	return eventType
 }
@@ -135,23 +153,26 @@ func EventSetting(eventType string) string {
 func defaultLog() Log {
 	return Log{
 		Events:  maps.Clone(eventDefaults),
-		Samples: Samples{IntervalSec: 10, Fields: []string{"position", "health", "food", "xp"}},
+		Samples: Samples{IntervalSec: 10, Fields: []string{"position", "health", "food", "xp", "environment"}},
 		Tracks:  Tracks{IntervalTicks: 4},
 		Totals:  Totals{IntervalSec: 60},
+		Load:    Load{IntervalSec: 10},
 	}
 }
 
 var logShape = schema.Shape{
 	"description": schema.String,
 	"extends":     presetName,
+	"spectators":  schema.Bool,
 	"events":      schema.Sub(eventShape()),
 	"privacy":     schema.Sub(schema.Shape{"ip": schema.Bool}),
 	"samples": schema.Sub(schema.Shape{
 		"interval_sec": schema.Int(0, 86400),
-		"fields":       schema.List(schema.OneOf("position", "health", "food", "xp", "inventory")),
+		"fields":       schema.List(schema.OneOf("position", "health", "food", "xp", "environment", "inventory")),
 	}),
 	"tracks":    schema.Sub(schema.Shape{"interval_ticks": schema.Int(0, 72000)}),
 	"totals":    schema.Sub(schema.Shape{"interval_sec": schema.Int(0, 86400)}),
+	"load":      schema.Sub(schema.Shape{"interval_sec": schema.Int(0, 86400)}),
 	"retention": schema.Sub(schema.Shape{"keep_runs": schema.AtLeast(0)}),
 	"metrics":   schema.List(metric),
 }

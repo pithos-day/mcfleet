@@ -36,11 +36,25 @@ mcfleet runs                                     # 起動回の一覧。記録�
 mcfleet players                                  # プレイヤーの一覧
 mcfleet events lab -f                            # 出来事を追い続ける
 mcfleet events lab --player Kai --type death --since 2h
+mcfleet events lab --type server_load            # サーバーの負荷（TPS と MSPT）
 ```
 
 `--since` と `--until` には、`2026-12-26`、`2026-12-26T01:30`、`2h`（2時間前）、`7d` の形で書ける。
 
-爆発で壊れたブロック（`blocks`）と死亡時に落とした物（`drops`）は、種類ごとの数にまとめて表示する。位置やエンチャントまで見るには `--json` を付ける。
+一定の間隔で書かれる `totals`（累計）と `server_load`（負荷）は、`--type` で指定したときだけ表示する。
+
+爆発で壊れたブロック（`blocks`）、死亡時に落とした物（`drops`）、参加したときの持ち物（`inventory`）は、種類ごとの数にまとめて表示する。位置やエンチャント、モブの個体の ID まで見るには `--json` を付ける。
+
+## 目印と行動を書き込む
+
+Bot を動かすプログラムなどから、参加しているプレイヤーの記録に書き込める（log4mc 0.3.0 以降）。
+
+```sh
+mcfleet exec lab -- log4mc activity Kai hunt     # 今している行動。終わったら hunt の代わりに - を渡す
+mcfleet exec lab -- log4mc mark Kai plan_failed '{"goal":"iron_pickaxe"}'
+```
+
+行動を知らせている間は、その人の出来事と状態の行に `activity` が付くので、[独自の集計項目](presets.md#独自の集計項目)の `where` で行動ごとに集計できる。書き方の詳細は log4mc の[文書](https://github.com/pithos-day/log4mc/blob/main/docs/config.md#目印と行動を書き込む)を参照。
 
 ## 集計する
 

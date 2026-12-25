@@ -16,7 +16,7 @@ import (
 // 組み込みの paper だけで、log4mc の取得から記録まで動く。
 func TestPaperPresetRecords(t *testing.T) {
 	f := testutil.NewFleet(t)
-	if result := f.Run("create", "a", "--preset", "paper", "--count", "2"); result.Code != 0 || strings.Count(result.Stderr, "log4mc 0.2.0 を取得") != 1 {
+	if result := f.Run("create", "a", "--preset", "paper", "--count", "2"); result.Code != 0 || strings.Count(result.Stderr, "log4mc 0.3.0 を取得") != 1 {
 		t.Fatalf("作成の結果が正しくない: %+v", result)
 	}
 	f.Must("start", "a-1")
@@ -49,7 +49,7 @@ func TestLog4mcIsVerified(t *testing.T) {
 	if names, err := server.Names(); err != nil || len(names) != 0 {
 		t.Errorf("作りかけのサーバーが残っている: %v, %v", names, err)
 	}
-	dir := filepath.Join(sys.PluginsDir(), "log4mc", "0.2.0")
+	dir := filepath.Join(sys.PluginsDir(), "log4mc", "0.3.0")
 	if names := e2e.EntryNames(t, dir); len(names) != 0 {
 		t.Errorf("確かめられなかった jar が残っている: %v", names)
 	}

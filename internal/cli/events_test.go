@@ -16,6 +16,17 @@ func TestDescribeEvent(t *testing.T) {
 			"drops={arrow:70,bow:1}",
 		},
 		{"death", `{"drops":[]}`, "drops={}"},
+		{
+			"session_start",
+			`{"firstJoin":false,"inventory":[{"slot":0,"item":"minecraft:torch","count":64},{"slot":9,"item":"minecraft:torch","count":3}],"effects":[]}`,
+			"effects=[] firstJoin=false inventory={torch:67}",
+		},
+		{
+			"mob_target",
+			`{"mob":{"type":"minecraft:zombie","id":"0c5b0a52-2b0e-4d0e-9d1c-6c1f6f1f2a11","x":10.5},"distance":10,"reason":"closest_player"}`,
+			"distance=10 mob={type:zombie,x:10.5} reason=closest_player",
+		},
+		{"mark", `{"label":"plan_failed","data":{"id":"g1","goal":"iron"}}`, "data={goal:iron,id:g1} label=plan_failed"},
 		{"explosion", `{"blocks":["minecraft:dirt"]}`, "blocks=[dirt]"}, // 知らない形なら、まとめない
 		{"block_burn", `{"block":{"type":"minecraft:oak_leaves","x":1}}`, "block={type:oak_leaves,x:1}"},
 	} {
