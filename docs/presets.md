@@ -1,0 +1,151 @@
+# プリセットと設定
+
+サーバーの作り方と記録の取り方を決めるプリセットと、mcfleet 全体の設定の書き方。
+
+## プリセットの置き場所
+
+| 種類 | 場所 | 組み込み |
+|---|---|---|
+| サーバー用 | `~/.config/mcfleet/presets/server/<名前>.toml` | `default` |
+| ログ用 | `~/.config/mcfleet/presets/log/<名前>.toml` | `standard` |
+
+- 組み込みと同じ名前のファイルを置くと、そちらを優先する。
+- `mcfleet preset show <名前>` で、解決した後の全項目を確認できる（ログ用は `--log` を付ける）。
+- 作成時に、解決した設定をサーバーへ写す。後からプリセットを変えても、`preset apply` するまで既存のサーバーは変わらない。
+- 未知の項目や値の誤りは、ファイル名と項目名を示してエラーにする。
+
+## 継承と優先順位
+
+`extends = "<名前>"` で、同じ種類のプリセットを1つ継承する。後のものほど優先する。
+
+1. 組み込みの既定値
+2. 継承元
+3. プリセット自身
+4. `create` の `--set キー=値`（`--log` はログ用プリセットを差し替える）
+
+表（`[properties]` など）は項目ごとに合成し、配列（`plugins` など）は丸ごと置き換える。`description` は継承しない。`--set` で指定した値は `preset apply` のときも優先する。
+
+## サーバー用プリセット
+
+```toml
+description = "建築用"
+extends = "default"
+log_preset = "standard"
+
+version = "26.4.1"
+loader = "paper"
+build = 90
+plugins = ["~/jars/log4mc.jar"]
+java_args = ["-XX:+UseZGC"]
+stop_timeout_sec = 60
+memory = { min = "1G", max = "4G" }
+restart = { policy = "on-failure", max_retries = 3 }
+world = { seed = 12345 }
+
+[properties]
+difficulty = "hard"
+white-list = true
+
+[gamerules]
+keep_inventory = true
+
+[files]
+"config/paper-global.yml" = "~/conf/paper-global.yml"
+
+[players]
+whitelist = [{ name = "Kai", uuid = "a3ed28af-f8c4-3716-8747-f0cacbac5ba1" }]
+ops = [{ name = "Kai", uuid = "a3ed28af-f8c4-3716-8747-f0cacbac5ba1", level = 4 }]
+
+[init]
+commands = ["time set noon"]
+```
+
+| 項目 | 既定値 | 内容 |
+|---|---|---|
+| `log_preset` | `"standard"` | 使うログ用プリセット |
+| `version` | `"latest"` | 版。`latest` は、作成時の最新の正式版に固定する |
+| `loader` | `"vanilla"` | `vanilla` か `paper`。作成後は変えられない |
+| `build` | `"latest"` | Paper のビルド番号。`latest` は、作成時の最新に固定する |
+| `plugins` | `[]` | `plugins/` に入れる jar。Paper だけで使える |
+| `java_args` | `[]` | Java に渡す引数。`-Xms` と `-Xmx` は `memory` で指定する |
+| `stop_timeout_sec` | `60` | 停止を待つ秒数 |
+| `memory.min` / `max` | `"1G"` / `"3G"` | ヒープの大きさ。実際の使用量はこれより多い |
+| `restart.policy` | `"no"` | `on-failure` なら、異常終了したときに再起動する |
+| `restart.max_retries` | なし | 続けて再起動する回数の上限。`on-failure` では必須 |
+| `world.seed` | 空 | シード値。空ならランダム。`from` とは同時に指定できない |
+| `world.from` | なし | 複製して使う、既存のワールドのフォルダ |
+| `properties` | 空 | `server.properties` の項目 |
+| `gamerules` | 空 | ゲームルール。起動するたびに設定する |
+| `files` | 空 | 「サーバー内の相対パス = 元のファイルかフォルダ」。作成時と `preset apply` で写す |
+| `players.whitelist` / `ops` | 空 | 最初から登録しておくプレイヤー。`level` の既定は 4 |
+| `init.commands` | `[]` | 最初の起動で1回だけ実行するコマンド |
+
+- パスは、絶対パスか `~/` で始める。
+- ポート、RCON、待ち受けるアドレス、`level-name` などは mcfleet が決めるので、`properties` には書けない。`log-ips` は、ログ用プリセットの `privacy.ip` に従う。
+- パスワード類は書けない。
+
+## ログ用プリセット
+
+記録は Paper のプラグイン log4mc が行う。サーバー用プリセットの `plugins` に `log4mc.jar` を入れていないと、伏せ字のほかは効かない。
+
+| 項目 | 既定値 | 内容 |
+|---|---|---|
+| `events.<種類>` | `chat` だけ `false` | 記録する出来事。下の一覧から選ぶ |
+| `privacy.ip` | `false` | IP アドレスを記録するか |
+| `samples.interval_sec` | `10` | 状態を取る間隔（秒）。0 で無効 |
+| `samples.fields` | `["position", "health", "food", "xp"]` | 取る項目。`inventory` も選べる |
+| `tracks.interval_ticks` | `4` | 細かい動きを取る間隔（tick）。0 で無効 |
+| `totals.interval_sec` | `60` | プレイ時間や移動距離の途中経過を書く間隔（秒） |
+| `retention.keep_runs` | `0` | `log prune` で残す起動回の数。0 は無制限 |
+| `metrics` | `[]` | 独自の集計項目 |
+
+出来事の種類: `death`、`advancement`、`chat`、`block_break`、`block_place`、`craft`、`consume`、`kill`、`damage`、`world_change`、`respawn`、`enchant`、`anvil`、`grindstone`、`attack`、`shoot`、`interact`、`item_pickup`、`item_drop`、`inventory_change`、`container`。参加と退出は、いつも記録する。
+
+`events` と `samples` を切った起動回では、関係する集計が 0 ではなく「記録なし」になる。
+
+## 独自の集計項目
+
+```toml
+[[metrics]]
+name = "diamonds"
+label = "ダイヤ鉱石"
+source = "events"
+type = "block_break"
+where = { "block.type" = ["minecraft:diamond_ore", "minecraft:deepslate_diamond_ore"] }
+agg = "count"
+
+[[metrics]]
+name = "walked_cm"
+source = "totals"
+field = "distanceCm.walk"
+agg = "sum"
+```
+
+| 項目 | 内容 |
+|---|---|
+| `name` | 英数字と `_`。組み込みの項目と同じ名前は使えない |
+| `label` | 表に出す名前。省くと `name` |
+| `source` | `events`（出来事）、`samples`（定期的な状態）、`totals`（累計） |
+| `type` | 数える出来事の種類。`events` のときだけ使い、必須 |
+| `field` | 計算に使う項目。`block.type` のように `.` でたどる。`agg` が `count` でなければ必須 |
+| `where` | 値が一致する行だけを使う。配列なら、どれかに一致すればよい |
+| `exclude` | 値が一致する行を除く |
+| `agg` | `count`、`sum`、`avg`、`min`、`max`。`totals` では `count` を使えない |
+
+行にある項目は [log4mc との取り決め](recorder-plugin.md) の「4. 記録する出来事」を参照。定義は起動のたびに記録へ写すので、過去の記録に新しい定義を使うときは、`report` に `--log-preset <名前>` を付ける。
+
+## config.toml
+
+`~/.config/mcfleet/config.toml` に置く、mcfleet 全体の設定。なくても動く。
+
+| 項目 | 既定値 | 内容 |
+|---|---|---|
+| `eula` | `false` | EULA に同意したか。初回の質問に答えると書き込む |
+| `default_preset` | 空 | `create` で `--preset` を省いたときのプリセット。`preset default` で変える |
+| `ports.min` / `max` | `25700` / `25999` | 割り当てるポートの範囲。1台で2つ使う |
+| `ports.exclude` | `[]` | 使わないポート。25565、25602〜25604、4960 はいつも避ける |
+| `java.search` | `["~/.jdks", "/usr/lib/jvm"]` | Java を探すフォルダ |
+| `start.concurrency` | `2` | 同時に起動する台数 |
+| `start.timeout_sec` | `300` | 起動の完了を待つ秒数 |
+| `memory.overhead` | `"512M"` | 起動前の空きメモリの確認で、ヒープに足して見込む量 |
+| `backup.keep` | `5` | サーバーごとに残すバックアップの数 |
