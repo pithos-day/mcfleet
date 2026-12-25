@@ -23,6 +23,14 @@ const (
 	lineVersion = 1
 )
 
+// 取り込むときに特別に扱う、出来事の種類。
+const (
+	eventSessionStart = "session_start"
+	eventSessionEnd   = "session_end"
+	// EventTotals は、累計の途中経過。
+	EventTotals = "totals"
+)
+
 // batchLines ごとに区切って書き込む。大きな記録でも、中断したところから再開できる。テストでは小さくする。
 var batchLines = 50_000
 
@@ -242,21 +250,21 @@ func (w *writer) write(ctx context.Context, l line, text string) error {
 	if w.samples || l.Session == "" || player == nil {
 		return nil
 	}
-	if l.Type != "session_start" && l.Type != "session_end" && l.Type != "totals" {
+	if l.Type != eventSessionStart && l.Type != eventSessionEnd && l.Type != EventTotals {
 		return nil
 	}
 	// session_start の行が失われていても、そのセッションの累計は使えるようにする
 	if _, err := w.sessionStart.ExecContext(ctx, w.key, l.Session, player, at); err != nil {
 		return err
 	}
-	if l.Type == "session_start" {
+	if l.Type == eventSessionStart {
 		return nil
 	}
 	var totals, ended, reason any
 	if len(l.Totals) > 0 && string(l.Totals) != "null" {
 		totals = string(l.Totals)
 	}
-	if l.Type == "session_end" {
+	if l.Type == eventSessionEnd {
 		ended, reason = at, l.Reason
 	}
 	_, err := w.sessionTotals.ExecContext(ctx, totals, l.Seq, ended, reason, w.key, l.Session)

@@ -306,7 +306,7 @@ func setupEvents(flags *flag.FlagSet) runFunc {
 		if *types != "" {
 			view.filter.Types = strings.Split(*types, ",")
 		} else {
-			view.filter.ExceptType = "totals" // 途中経過が並ぶと、ほかの出来事が埋もれる
+			view.filter.ExceptType = record.EventTotals // 途中経過が並ぶと、ほかの出来事が埋もれる
 		}
 		if view.filter.Period, err = when.parse(); err != nil {
 			return err
@@ -428,7 +428,7 @@ func describeEvent(kind string, data json.RawMessage) string {
 	}
 	var parts []string
 	for _, name := range slices.Sorted(maps.Keys(fields)) {
-		if name == "totals" && kind != "totals" {
+		if name == "totals" && kind != record.EventTotals {
 			continue // session_end に付く累計は長いので、report と --json で見る
 		}
 		if fields[name] != nil && !slices.Contains(commonFields, name) {
