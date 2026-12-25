@@ -587,6 +587,9 @@ func setupReport(flags *flag.FlagSet) runFunc {
 	}
 }
 
+// metricValue は、集計表の1つの欄の値を返す。記録がなければ nil。
+type metricValue func(row record.Row, metric preset.Metric) *float64
+
 func printReport(rows []record.Row, columns []preset.Metric, by string, options *metricOptions) error {
 	value := func(row record.Row, metric preset.Metric) *float64 {
 		if options.perHour {
@@ -594,50 +597,67 @@ func printReport(rows []record.Row, columns []preset.Metric, by string, options 
 		}
 		return optional(row.Cells[metric.Name].Value(metric.Agg))
 	}
-	if options.json {
-		type entry struct {
-			Key         string              `json:"key"`
-			Label       string              `json:"label"`
-			Runs        int                 `json:"runs"`
-			Values      map[string]*float64 `json:"values"`  // 記録がなければ null
-			Partial     []string            `json:"partial"` // 一部の起動回に記録がない項目
-			DeathCauses map[string]int      `json:"deathCauses"`
-		}
-		entries := []entry{}
-		for _, row := range rows {
-			e := entry{Key: row.Key, Label: row.Label, Runs: row.Runs, Values: map[string]*float64{}, Partial: []string{}, DeathCauses: row.Causes}
-			for _, metric := range columns {
-				e.Values[metric.Name] = value(row, metric)
-				if row.Cells[metric.Name].Partial {
-					e.Partial = append(e.Partial, metric.Name)
-				}
-			}
-			entries = append(entries, e)
-		}
-		return printJSON(entries)
+	switch {
+	case options.json:
+		return printReportJSON(rows, columns, value)
+	case options.csv:
+		return printReportCSV(rows, columns, by, value)
 	}
-	if options.csv {
-		header := []string{by, "key", "runs"}
-		for _, metric := range columns {
-			header = append(header, metric.Name)
-		}
-		lines := [][]string{header}
-		for _, row := range rows {
-			line := []string{row.Label, row.Key, fmt.Sprint(row.Runs)}
-			for _, metric := range columns {
-				line = append(line, csvNumber(value(row, metric)))
-			}
-			lines = append(lines, line)
-		}
-		return csv.NewWriter(os.Stdout).WriteAll(lines)
-	}
+	printReportTable(rows, columns, by, options.perHour, value)
+	return nil
+}
 
-	header := []string{map[string]string{record.ByPlayer: "プレイヤー", record.ByServer: "サーバー", record.ByRun: "起動回"}[by], "回数"}
+func printReportJSON(rows []record.Row, columns []preset.Metric, value metricValue) error {
+	type entry struct {
+		Key         string              `json:"key"`
+		Label       string              `json:"label"`
+		Runs        int                 `json:"runs"`
+		Values      map[string]*float64 `json:"values"`  // 記録がなければ null
+		Partial     []string            `json:"partial"` // 一部の起動回に記録がない項目
+		DeathCauses map[string]int      `json:"deathCauses"`
+	}
+	entries := []entry{}
+	for _, row := range rows {
+		e := entry{Key: row.Key, Label: row.Label, Runs: row.Runs, Values: map[string]*float64{}, Partial: []string{}, DeathCauses: row.Causes}
+		for _, metric := range columns {
+			e.Values[metric.Name] = value(row, metric)
+			if row.Cells[metric.Name].Partial {
+				e.Partial = append(e.Partial, metric.Name)
+			}
+		}
+		entries = append(entries, e)
+	}
+	return printJSON(entries)
+}
+
+func printReportCSV(rows []record.Row, columns []preset.Metric, by string, value metricValue) error {
+	header := []string{by, "key", "runs"}
+	for _, metric := range columns {
+		header = append(header, metric.Name)
+	}
+	lines := [][]string{header}
+	for _, row := range rows {
+		line := []string{row.Label, row.Key, fmt.Sprint(row.Runs)}
+		for _, metric := range columns {
+			line = append(line, csvNumber(value(row, metric)))
+		}
+		lines = append(lines, line)
+	}
+	return csv.NewWriter(os.Stdout).WriteAll(lines)
+}
+
+func printReportTable(rows []record.Row, columns []preset.Metric, by string, perHour bool, value metricValue) {
+	if len(rows) == 0 {
+		progress("集計できる記録がありません")
+		return
+	}
+	rowLabel := map[string]string{record.ByPlayer: "プレイヤー", record.ByServer: "サーバー", record.ByRun: "起動回"}[by]
+	header := []string{rowLabel, "回数"}
 	for _, metric := range columns {
 		header = append(header, metricLabel(metric))
 	}
 	var lines [][]string
-	partial, causes := false, map[string]bool{}
+	partial := false
 	for _, row := range rows {
 		line := []string{row.Label, fmt.Sprint(row.Runs)}
 		for _, metric := range columns {
@@ -648,29 +668,30 @@ func printReport(rows []record.Row, columns []preset.Metric, by string, options 
 			line = append(line, text)
 		}
 		lines = append(lines, line)
-		for cause := range row.Causes {
-			causes[cause] = true
-		}
-	}
-	if len(lines) == 0 {
-		progress("集計できる記録がありません")
-		return nil
 	}
 	printTable(header, lines)
-	if options.perHour {
+	if perHour {
 		fmt.Println("\n回数と合計は、プレイ時間1時間あたりの値")
 	}
 	if partial {
 		fmt.Println("\n* 一部に記録がないので、実際より小さい可能性がある")
 	}
-	if len(causes) > 0 {
-		printCauses(rows, slices.Sorted(maps.Keys(causes)), header[0])
-	}
-	return nil
+	printCauses(rows, rowLabel)
 }
 
-func printCauses(rows []record.Row, causes []string, first string) {
-	header := []string{first}
+// printCauses は、死因ごとの回数の表を出す。誰も死んでいなければ何も出さない。
+func printCauses(rows []record.Row, rowLabel string) {
+	seen := map[string]bool{}
+	for _, row := range rows {
+		for cause := range row.Causes {
+			seen[cause] = true
+		}
+	}
+	if len(seen) == 0 {
+		return
+	}
+	causes := slices.Sorted(maps.Keys(seen))
+	header := []string{rowLabel}
 	for _, cause := range causes {
 		header = append(header, strings.ReplaceAll(cause, "minecraft:", ""))
 	}

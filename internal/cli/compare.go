@@ -177,23 +177,42 @@ func groupDifferences(groups []record.Group) ([]difference, error) {
 }
 
 func printComparison(groups []record.Group, columns []preset.Metric, differences []difference, options *metricOptions) error {
-	if options.json {
+	switch {
+	case options.json:
 		return printComparisonJSON(groups, columns, differences)
+	case options.csv:
+		return printComparisonCSV(groups, columns)
 	}
-	rows := [][]string{}
+	printComparisonTable(groups, columns, options.perHour)
+	printDifferences(groups, differences)
+	return nil
+}
+
+func printComparisonCSV(groups []record.Group, columns []preset.Metric) error {
+	lines := [][]string{{"metric", "group", "n", "mean", "sd", "min", "max"}}
+	for _, metric := range columns {
+		for _, group := range groups {
+			s := group.Statistics[metric.Name]
+			line := []string{metric.Name, group.Label, fmt.Sprint(s.N)}
+			if s.N == 0 {
+				line = append(line, "", "", "", "")
+			} else {
+				line = append(line, csvNumber(&s.Mean), csvNumber(s.SD), csvNumber(&s.Min), csvNumber(&s.Max))
+			}
+			lines = append(lines, line)
+		}
+	}
+	return csv.NewWriter(os.Stdout).WriteAll(lines)
+}
+
+func printComparisonTable(groups []record.Group, columns []preset.Metric, perHour bool) {
+	var rows [][]string
 	for _, metric := range columns {
 		for _, group := range groups {
 			s := group.Statistics[metric.Name]
 			row := []string{metricLabel(metric), group.Label, fmt.Sprint(s.N)}
-			if options.csv {
-				row[0] = metric.Name
-			}
 			for _, value := range []*float64{&s.Mean, s.SD, &s.Min, &s.Max} {
 				switch {
-				case options.csv && s.N == 0:
-					row = append(row, "")
-				case options.csv:
-					row = append(row, csvNumber(value))
 				case s.N == 0:
 					row = append(row, "記録なし")
 				case value == nil:
@@ -205,13 +224,9 @@ func printComparison(groups []record.Group, columns []preset.Metric, differences
 			rows = append(rows, row)
 		}
 	}
-	if options.csv {
-		header := []string{"metric", "group", "n", "mean", "sd", "min", "max"}
-		return csv.NewWriter(os.Stdout).WriteAll(append([][]string{header}, rows...))
-	}
 	printTable([]string{"項目", "群", "件数", "平均", "標準偏差", "最小", "最大"}, rows)
 	fmt.Println("\n1件 = 起動回1つ（参加者全員の合計）")
-	if options.perHour {
+	if perHour {
 		fmt.Println("回数と合計は、プレイ時間1時間あたりの値")
 	}
 	for _, group := range groups {
@@ -222,23 +237,26 @@ func printComparison(groups []record.Group, columns []preset.Metric, differences
 			fmt.Printf("%s: 記録のない起動回を %d 件除いた\n", group.Label, group.Unrecorded)
 		}
 	}
-	if len(differences) > 0 {
-		header := []string{"条件"}
-		for _, group := range groups {
-			header = append(header, group.Label)
-		}
-		var lines [][]string
-		for _, d := range differences {
-			line := []string{d.Key}
-			for _, values := range d.Values {
-				line = append(line, summarizeValues(values))
-			}
-			lines = append(lines, line)
-		}
-		fmt.Println("\n群の間で違う条件:")
-		printTable(header, lines)
+}
+
+func printDifferences(groups []record.Group, differences []difference) {
+	if len(differences) == 0 {
+		return
 	}
-	return nil
+	header := []string{"条件"}
+	for _, group := range groups {
+		header = append(header, group.Label)
+	}
+	var lines [][]string
+	for _, d := range differences {
+		line := []string{d.Key}
+		for _, values := range d.Values {
+			line = append(line, summarizeValues(values))
+		}
+		lines = append(lines, line)
+	}
+	fmt.Println("\n群の間で違う条件:")
+	printTable(header, lines)
 }
 
 func summarizeValues(values []string) string {

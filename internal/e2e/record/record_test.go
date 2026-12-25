@@ -223,6 +223,10 @@ func TestReports(t *testing.T) {
 	if table := f.Must("compare", "a", "b"); !strings.Contains(table, "群の間で違う条件") {
 		t.Errorf("比較の表:\n%s", table)
 	}
+	lines, err = csv.NewReader(strings.NewReader(f.Must("compare", "甲=a", "乙=b", "--csv", "--metric", "diamonds,health_avg"))).ReadAll()
+	if err != nil || len(lines) != 5 || strings.Join(lines[2], ",") != "diamonds,乙,1,1,,1,1" || strings.Join(lines[3], ",") != "health_avg,甲,0,,,," {
+		t.Errorf("比較の CSV = %v, %v", lines, err)
+	}
 	f.Fails("2つ以上", "compare", "a")
 	f.Fails("ありません", "compare", "a", "zzz")
 }
