@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"runtime/debug"
 	"slices"
 	"strconv"
 	"strings"
@@ -60,7 +61,18 @@ func helpText() string {
 	for _, c := range commands() {
 		fmt.Fprintf(&text, "  %s\n      %s\n", strings.TrimSpace(c.name+" "+c.usage), c.summary)
 	}
+	text.WriteString("  --version\n      mcfleet の版を表示する\n")
 	return text.String()
+}
+
+// buildVersion は、mcfleet 自身の版を返す。リリースのタグ以外からビルドしたときは、コミットの日時と ID が付く。
+// go がビルドのときに埋め込んだ値を使うので、リリースのたびに書き換える必要はない。
+func buildVersion() string {
+	info, ok := debug.ReadBuildInfo()
+	if !ok || info.Main.Version == "" || info.Main.Version == "(devel)" {
+		return "（版の情報なし）"
+	}
+	return strings.TrimPrefix(info.Main.Version, "v")
 }
 
 // find は、単語数の多いコマンド名から照合する。
@@ -124,6 +136,10 @@ func Main(argv []string) int {
 	}
 	if argv[0] == "help" || argv[0] == "--help" || argv[0] == "-h" {
 		fmt.Print(helpText())
+		return exitOK
+	}
+	if argv[0] == "--version" {
+		fmt.Println("mcfleet " + buildVersion())
 		return exitOK
 	}
 	c, rest, ok := find(argv)

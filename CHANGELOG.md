@@ -2,6 +2,12 @@
 
 このプロジェクトの主な変更を記録する。形式は [Keep a Changelog](https://keepachangelog.com/ja/1.1.0/) に、バージョンは [Semantic Versioning](https://semver.org/lang/ja/) に従う。1.0.0 になるまでは、マイナーバージョンが上がるときに互換性のない変更が入ることがある。
 
+## [Unreleased]
+
+### Added
+
+- `mcfleet --version` で、mcfleet の版を表示する。
+
 ## [0.1.0] - 2026-12-26
 
 最初のリリース。Linux で動く。Minecraft 26.4.1 のバニラと Paper（ビルド 90）で動作を確認した。

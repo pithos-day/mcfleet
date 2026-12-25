@@ -31,6 +31,16 @@ func TestExtraArguments(t *testing.T) {
 	}
 }
 
+func TestVersionOption(t *testing.T) {
+	f := testutil.NewFleet(t)
+	if output := f.Must("--version"); !strings.HasPrefix(output, "mcfleet ") || strings.Count(output, "\n") != 1 {
+		t.Errorf("版の表示 = %q", output)
+	}
+	if !strings.Contains(f.Must("help"), "--version") {
+		t.Error("ヘルプに --version がない")
+	}
+}
+
 func TestListAndExec(t *testing.T) {
 	f := testutil.NewFleet(t)
 	f.Must("create", "sim", "--count", "3", "--tag", "x")
