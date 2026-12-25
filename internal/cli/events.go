@@ -172,10 +172,38 @@ func describeEvent(kind string, data json.RawMessage) string {
 			continue // session_end に付く累計は長いので、report と --json で見る
 		}
 		if fields[name] != nil && !slices.Contains(commonFields, name) {
-			parts = append(parts, name+"="+compact(fields[name]))
+			parts = append(parts, name+"="+compact(tally(name, fields[name])))
 		}
 	}
 	return strings.Join(parts, " ")
+}
+
+// tally は、爆発で壊れたブロックと死亡時に落とした物の長い一覧を、種類ごとの数にまとめる。
+// 位置やエンチャントは --json で見る。ほかの項目は、そのまま返す。
+func tally(name string, value any) any {
+	key, ok := map[string]string{"blocks": "type", "drops": "item"}[name]
+	list, isList := value.([]any)
+	if !ok || !isList {
+		return value
+	}
+	counts := map[string]float64{}
+	for _, entry := range list {
+		fields, _ := entry.(map[string]any)
+		kind, ok := fields[key].(string)
+		if !ok {
+			return value
+		}
+		count, ok := fields["count"].(float64)
+		if !ok {
+			count = 1 // ブロックは、1件が1個
+		}
+		counts[compact(kind)] += count
+	}
+	totals := map[string]any{}
+	for kind, count := range counts {
+		totals[kind] = count
+	}
+	return totals
 }
 
 func compact(value any) string {
